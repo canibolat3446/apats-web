@@ -664,6 +664,12 @@ input[type=file]{font-size:14px}
 /* APATS web: iPhone'a uygun yedekleme ve çevrimdışı çalışma. */
 document.addEventListener("DOMContentLoaded",function(){
   var $=function(id){return document.getElementById(id)};
+  // Safari'de "Tüm Çerezleri Engelle" açıksa veya özel sekmede kayıt yapılamaz: kullanıcıya nedenini söyle.
+  (function(){var ok=true;try{localStorage.setItem("__apats_t","1");if(localStorage.getItem("__apats_t")!=="1")ok=false;localStorage.removeItem("__apats_t")}catch(e){ok=false}
+    if(ok)return;var card=document.querySelector(".authCard");if(!card)return;
+    var w=document.createElement("div");w.style.cssText="background:#a7463d;color:#fff;border-radius:10px;padding:12px;margin:0 0 12px;font-size:14px;line-height:1.45";
+    w.innerHTML="<b>Bu tarayıcı kayıt yapmaya izin vermiyor.</b><br>iPhone'da <b>Ayarlar → Safari</b> bölümünde <b>Tüm Çerezleri Engelle</b> kapalı olmalı. Özel (gizli) sekmede de açmayın. Ayarı değiştirdikten sonra sayfayı yenileyin.";
+    card.insertBefore(w,card.firstChild);})();
   var imp=$("apatsImportBackup");
   // iOS "Dosyalar" seçicisi .json uzantısını bazen gri gösterir; tüm dosyalara izin ver, içerik zaten doğrulanıyor.
   if(imp)imp.removeAttribute("accept");
