@@ -203,6 +203,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-s
 <section id="v-k" hidden>
 <label>Personel</label><select id="kf"></select>
 <div id="kc"></div>
+<div class="card ai"><h3 style="margin:0 0 6px">ChatGPT asistanı</h3><p class="mut">İnternet gerekir. Seçili personelin (ya da tüm personelin) son 20 kaydının sayısal özeti ve talimnameden ilgili bölümler OpenAI'a gönderilir; ad, rütbe ve sicil gönderilmez.</p><div id="aiL"></div><textarea id="aiQ" rows="2" placeholder="ör. Bu atıcı için 1 haftalık çalışma planı öner"></textarea><div><button class="p" id="aiS">Sor</button><button id="aiX">Sohbeti temizle</button></div><p id="aiM" class="mut" role="status"></p></div>
 <ul id="kl"></ul>
 </section>
 <section id="v-t" hidden>
@@ -210,6 +211,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-s
 <div class="card"><label>Talimnamede ara</label><input id="ts" placeholder="ör. tetik, nefes, sıfırlama"><div id="tr"></div></div>
 </section>
 <section id="v-s" hidden>
+<div class="card"><h3 style="margin:0 0 6px">ChatGPT bağlantısı (isteğe bağlı)</h3><label>OpenAI API anahtarı</label><input id="ak" type="password" autocomplete="off" placeholder="sk-..."><label>Model</label><input id="am" placeholder="gpt-5-mini"><button class="p" id="akk">Kaydet</button><button id="aks">Anahtarı sil</button><p id="akm" class="mut" role="status"></p><p class="mut">Anahtar platform.openai.com adresinden alınır ve kullanım başına ücretlendirilir. Yalnızca bu cihazda saklanır, yedek dosyasına girmez.</p></div>
 <div class="card"><label>Tüfek ve sıfırlama hedefi</label><select id="s0"><option value="55">MPT-55 (mevcut 25 m hedef)</option><option value="76">MPT-76 (KKY 167-1(A) Şekil 2-7, 25 m)</option></select><p class="mut" id="s0n"></p>
 <label>Grup dairesi çapı sınırı (cm): 3 atımın sığması gereken daire</label><input id="s1" type="number" step="0.1">
 <label>Siyah bölge genişliği (cm)</label><input id="s2" type="number" step="0.1">
@@ -309,7 +311,28 @@ const TF={"55":{w:7,h:3.75,cg:.75,ca:.75,ad:"MPT-55 sıfırlama hedefi",n:"Nişa
 "76":{w:8,h:5.2,cg:.25,ca:.375,ad:"MPT-76 sıfırlama hedefi",n:"Talimname Şekil 2-7: gri daire vuruş noktasıdır; grup merkezi bu noktada (en fazla 1,5 cm uzakta) olmalıdır. Gez 1 çıt 0,25 cm, arpacık 1 çıt 0,375 cm. Siyah bölge yüksekliği şekilden ölçülmüştür, kâğıdınızda cetvelle doğrulayın."}};
 const cf=()=>{const C=db.cfg;return{tf:C.tf||"55",cg:C.cg||.75,ca:C.ca||.75}};
 function baslik(){const t=document.querySelector("header small");if(t)t.textContent=TF[cf().tf].ad+" · 25 metre · 3 atış";STEP[0]=cf().tf==="76"?"Kalibrasyon 1/3 (mavi): vuruş noktasına, gri daire merkezine dokunun":"Kalibrasyon 1/3 (mavi): nişan noktasına, gri daire merkezine dokunun"}
-function rs(){const c=cf();$("#s0").value=c.tf;$("#s0n").textContent=TF[c.tf].n;$("#s1").value=db.cfg.spread;$("#s2").value=db.cfg.w;$("#s3").value=db.cfg.h;$("#s4").value=c.cg;$("#s5").value=c.ca}
+/* ChatGPT asistanı (isteğe bağlı, internet gerekir). Anahtar yalnızca bu cihazda saklanır; ad, rütbe, sicil gönderilmez. */
+const AK="apats_ai_v1";const aiC=()=>{try{return JSON.parse(localStorage.getItem(AK)||"null")||{}}catch(e){return{}}};let AIH=[];
+function aiBaglam(pid){const C=db.cfg,K=cf(),R=db.recs.filter(r=>!pid||r.pid===pid).sort((a,b)=>a.t-b.t).slice(-20);
+const L=R.map(r=>`${new Date(r.t).toISOString().slice(0,10)}: ${DN[r.d]}, grup çapı ${r.sp.toFixed(1)} cm, merkez ${r.cx.toFixed(1)} cm sağ / ${(K.tf==="76"?r.cy:r.cy-C.h/2).toFixed(1)} cm yukarı${r.f&&r.f.length?", olası faktörler: "+r.f.map(x=>FK[x]?FK[x][0]:x).join(", "):""}${r.h&&r.h.length?", hata desenleri: "+r.h.map(x=>HT[x]?HT[x].a:x).join("; "):""}`);
+return `Silah/hedef: ${TF[K.tf].ad}, 25 m, 3 atış. Grup sınırı ${C.spread} cm çaplı daire. Gez 1 çıt ${K.cg} cm, arpacık 1 çıt ${K.ca} cm.\n`+(pid?"Seçili atıcının":"Tüm atıcıların")+` son ${L.length} kaydı (eskiden yeniye):\n`+(L.join("\n")||"kayıt yok")}
+function aiYaz(){const o=$("#aiL");o.innerHTML=AIH.map(m=>`<p class="${m.role==="user"?"aiU":"aiA"}">${E(m.content).replace(/\n/g,"<br>")}</p>`).join("");o.scrollTop=o.scrollHeight}
+async function aiSor(){const q=$("#aiQ").value.trim(),m=$("#aiM"),c=aiC();if(!q)return;
+if(!c.key){m.textContent="Önce Ayarlar'dan OpenAI API anahtarını girin.";return}
+if(!navigator.onLine){m.textContent="İnternet bağlantısı yok. Çevrimdışı koç kullanılmaya devam edebilir.";return}
+const pid=$("#kf").value,tp=talBul(q.split(/\s+/).filter(x=>x.length>2),3);
+const sys="Sen APATS atış eğitimi asistanısın. Türkçe, kısa ve uygulanabilir cevap ver. Piyade tüfeği 25 m sıfırlama ve nişancılık eğitimi konusunda eğitmene yardım edersin. Talimname (KKY 167-1(A)) kurallarına uy: 3 atım 3 cm çaplı daire içinde toplanmalı; toplanmazsa atıcı MNAE istasyonlarına gönderilir. Emin olmadığında söyle; son karar eğitmene aittir.\n\nVERİLER:\n"+aiBaglam(pid)+(tp.length?"\n\nTalimnameden ilgili bölümler:\n"+tp.map(o=>`(s. ${o.p}) ${o.x.slice(0,700)}`).join("\n"):"");
+AIH.push({role:"user",content:q});$("#aiQ").value="";aiYaz();m.textContent="ChatGPT yanıtlıyor…";$("#aiS").disabled=true;
+try{const r=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+c.key},body:JSON.stringify({model:c.model||"gpt-5-mini",messages:[{role:"system",content:sys}].concat(AIH.slice(-10))})});
+const j=await r.json().catch(()=>({}));if(!r.ok){AIH.pop();m.textContent="ChatGPT hatası: "+(j.error&&j.error.message||r.status);aiYaz();return}
+AIH.push({role:"assistant",content:(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"(boş yanıt)"});m.textContent="";aiYaz()}
+catch(e){AIH.pop();aiYaz();m.textContent="Bağlantı kurulamadı: "+(e&&e.message||e)}finally{$("#aiS").disabled=false}}
+$("#aiS").onclick=aiSor;$("#aiQ").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();aiSor()}};
+$("#aiX").onclick=()=>{AIH=[];aiYaz();$("#aiM").textContent=""};
+function aiAyar(){const c=aiC();$("#ak").value=c.key?"••••"+c.key.slice(-4):"";$("#am").value=c.model||"gpt-5-mini"}
+$("#akk").onclick=()=>{const v=$("#ak").value.trim(),c=aiC();if(v&&!v.startsWith("••••"))c.key=v;c.model=$("#am").value.trim()||"gpt-5-mini";try{localStorage.setItem(AK,JSON.stringify(c))}catch(e){}$("#akm").textContent=c.key?"Kaydedildi. Anahtar yalnızca bu cihazda saklanır.":"Model kaydedildi; anahtar girilmedi.";aiAyar()};
+$("#aks").onclick=()=>{localStorage.removeItem(AK);$("#akm").textContent="Anahtar bu cihazdan silindi.";aiAyar()};
+function rs(){aiAyar();const c=cf();$("#s0").value=c.tf;$("#s0n").textContent=TF[c.tf].n;$("#s1").value=db.cfg.spread;$("#s2").value=db.cfg.w;$("#s3").value=db.cfg.h;$("#s4").value=c.cg;$("#s5").value=c.ca}
 $("#s0").onchange=()=>{const t=TF[$("#s0").value];$("#s0n").textContent=t.n;$("#s1").value=3;$("#s2").value=t.w;$("#s3").value=t.h;$("#s4").value=t.cg;$("#s5").value=t.ca;$("#sm").textContent="Talimname değerleri dolduruldu. Kaydetmek için Ayarları kaydet düğmesine basın."};
 $("#sv").onclick=()=>{const a=+$("#s1").value,b=+$("#s2").value,c=+$("#s3").value,g=+$("#s4").value,k=+$("#s5").value;
 if(!(a>0&&b>0&&c>0&&g>0&&k>0)){$("#sm").textContent="Tüm değerler sıfırdan büyük olmalı.";return}
@@ -750,6 +773,7 @@ canvas,svg.pl{background:#0b0d11;border-color:var(--bd)}svg.pl{color:#4a5068}
 #st{background:#1a1e27;color:#d8dcf0;border-left:4px solid #7f88b5}
 .d1{color:var(--ok)}.d2{color:var(--warn)}.d3{color:var(--bad)}
 .tal{margin-top:8px;border-top:1px solid var(--bd);padding-top:6px}.tq{font-size:13.5px;border-left:3px solid #4fa3ff;padding-left:9px}#tr .tq{margin:10px 0}
+#aiL{max-height:420px;overflow:auto}.aiU,.aiA{padding:8px 11px;border-radius:9px;margin:6px 0;font-size:14px}.aiU{background:#2a3350;margin-left:18%}.aiA{background:#1d2a24;margin-right:8%}.ai textarea{width:100%;box-sizing:border-box;margin:6px 0;font:inherit;color:inherit;background:#0d0e12;border:1px solid var(--bd);border-radius:9px;padding:10px}
 .koc h3{margin:0 0 8px}.koc .kg{width:100%;height:70px;display:block}.koc p{margin:6px 0}
 li span.d1,li span.d2,li span.d3,.apRc span{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700}
 li span.d1,.apRc span.d1,.dur.d1{background:#173a28;color:#6fe09d}li span.d2,.apRc span.d2,.dur.d2{background:#3b3014;color:#f5c260}li span.d3,.apRc span.d3,.dur.d3{background:#43211c;color:#ff8f7c}
