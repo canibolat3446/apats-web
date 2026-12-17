@@ -243,9 +243,10 @@ function rk(sel){const f=$("#kf"),cur=sel||f.value;f.innerHTML=opts(true);f.valu
 const L=db.recs.filter(r=>!f.value||r.pid===f.value).slice().reverse();
 $("#kl").innerHTML=L.length?L.map(r=>{const p=db.people.find(x=>x.id===r.pid);return `<li><div><b>${E(p?p.ad:"?")}</b><span>${new Date(r.t).toLocaleString("tr-TR")} / yayılım ${r.sp.toFixed(1)} cm / eşik sürüm ${r.ver}</span><span class="d${r.d}">${DN[r.d]}${r.dup?" (1 atış çift sayıldı)":""}</span></div><button data-x="${r.id}">Sil</button></li>`}).join(""):'<p class="mut">Kayıt yok. Analiz sonucunu kaydedince burada görünür.</p>';$("#kc").innerHTML=koc(f.value)}
 $("#kf").onchange=()=>rk();
+$("#kc").onclick=e=>{const k=e.target.dataset.kc;if(k)rk(k)};
 $("#kl").onclick=e=>{const x=e.target.dataset.x;if(x&&confirm("Bu kayıt silinsin mi?")){db.recs=db.recs.filter(r=>r.id!==x);save();rk()}};
 /* Kişisel gelişim koçu: cihaz üzerinde, internetsiz çalışan kayıt analizi */
-function koc(pid){if(!pid)return"";const C=db.cfg,R=db.recs.filter(r=>r.pid===pid).sort((a,b)=>a.t-b.t),n=R.length;
+function koc(pid){if(!pid){const c={};db.recs.forEach(r=>c[r.pid]=(c[r.pid]||0)+1);const L=db.people.filter(p=>c[p.id]);return '<div class="card koc"><h3>Gelişim koçu</h3>'+(L.length?'<p>Yapay zekâ yorumunu görmek için bir personel seçin:</p><p>'+L.map(p=>`<button data-kc="${p.id}">${E(p.ad)} (${c[p.id]} kayıt)</button>`).join(" ")+'</p><p class="mut">Yorum için en az 3 kayıt gerekir. İnternet gerekmez.</p>':'<p class="mut">Henüz kayıt yok. Analiz sonuçlarını bir personel adına kaydettikçe koç burada gelişimi yorumlar (en az 3 kayıt).</p>')+'</div>'}const C=db.cfg,R=db.recs.filter(r=>r.pid===pid).sort((a,b)=>a.t-b.t),n=R.length;
 const hd='<div class="card koc"><h3>Gelişim koçu</h3>';
 if(n<3)return hd+'<p class="mut">Koçun eğilim çıkarabilmesi için bu personelin en az 3 kaydı olmalı (şu an '+n+'). Kayıt arttıkça yorum güçlenir.</p></div>';
 const av=a=>a.reduce((x,y)=>x+y,0)/(a.length||1),pc=a=>Math.round(100*a.filter(r=>r.d!==3).length/(a.length||1));
