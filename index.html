@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>APATS</title>
+<!-- APATS iPhone web sürümü (PWA) eklemeleri -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17251f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="APATS">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<script>
+/* APATS web: kayıtlar cihazdaki localStorage'da tutulur ve her değişiklikte
+   cihazdaki IndexedDB'ye ikinci kopya olarak yazılır. Hiçbir veri internete gönderilmez. */
+(function(){
+  var KEYS=["apats_auth_prototype_v1","atis_v1"];
+  var DB="apats-web",ST="kv";
+  function open(cb){
+    try{var r=indexedDB.open(DB,1);
+      r.onupgradeneeded=function(){r.result.createObjectStore(ST)};
+      r.onsuccess=function(){cb(r.result)};r.onerror=function(){cb(null)};
+    }catch(e){cb(null)}
+  }
+  function mirror(){
+    open(function(db){if(!db)return;
+      try{var tx=db.transaction(ST,"readwrite"),s=tx.objectStore(ST);
+        KEYS.forEach(function(k){var v=localStorage.getItem(k);if(v===null)s.delete(k);else s.put(v,k)});
+        s.put(new Date().toISOString(),"__saved");
+        tx.oncomplete=function(){db.close()};
+      }catch(e){}
+    });
+  }
+  var t=null;function schedule(){clearTimeout(t);t=setTimeout(mirror,300)}
+  try{
+    var P=Storage.prototype,oS=P.setItem,oR=P.removeItem,oC=P.clear;
+    P.setItem=function(k,v){oS.call(this,k,v);if(this===window.localStorage)schedule()};
+    P.removeItem=function(k){oR.call(this,k);if(this===window.localStorage)schedule()};
+    P.clear=function(){oC.call(this);if(this===window.localStorage)schedule()};
+  }catch(e){}
+  // localStorage boş ama ikinci kopya varsa geri yükle (ör. iOS tarayıcı verisini temizlediyse).
+  try{
+    var empty=KEYS.every(function(k){return localStorage.getItem(k)===null});
+    if(empty&&!sessionStorage.getItem("apatsRestoreTried")){
+      open(function(db){if(!db)return;
+        try{var s=db.transaction(ST,"readonly").objectStore(ST),got={},n=0;
+          KEYS.forEach(function(k){var q=s.get(k);q.onsuccess=function(){if(typeof q.result==="string")got[k]=q.result;
+            if(++n===KEYS.length){db.close();if(Object.keys(got).length){
+              sessionStorage.setItem("apatsRestoreTried","1");
+              for(var x in got)oS.call(localStorage,x,got[x]);location.reload();}}}});
+        }catch(e){}
+      });
+    }
+  }catch(e){}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  window.APATSWebMirror=mirror;
+})();
+</script>
+
+<meta name="claude:search" content="Mobil tarayıcıda çalışan atış analiz aracı. MPT-55 25 m sıfırlama hedefinin fotoğrafında üç mermi girişi işaretlenir; atış grubunun yayılımı ve hedef merkezine göre konumu hesaplanır, sonuç başarılı, sıfırlama gerekli veya dağınık olarak raporlanır. Personel kaydı ve geçmiş sonuçlar cihazda tutulur.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#edf1ed;--fg:#1b2922;--card:#fff;--mut:#65736a;--ac:#263d32;--acf:#fff;--bd:#d4ddd5;--bad:#a7463d;--ok:#286b49;--warn:#946b25;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:82px}
+header{background:linear-gradient(120deg,#17251f,#304a3b);color:#f4f6f1;padding:22px 18px 18px;border-bottom:4px solid #879365;box-shadow:0 3px 14px #182b201c}header h1{max-width:900px;margin:auto;font-size:21px;letter-spacing:.5px;font-weight:800}header small{display:block;max-width:900px;margin:3px auto 0;color:#c6d2c8;font-size:12px;letter-spacing:.25px}
+main{padding:16px 14px;max-width:960px;margin:auto}section[hidden]{display:none}h2{font-size:17px;margin:18px 0 9px;color:#263d32}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:13px;padding:16px;margin:12px 0;box-shadow:0 5px 18px rgba(24,43,32,.055)}
+input,select{width:100%;font:inherit;color:var(--fg);background:#f8faf7;border:1px solid var(--bd);border-radius:8px;padding:11px;margin:5px 0 10px;min-height:42px}input:focus,select:focus{outline:2px solid #91a17a;outline-offset:1px}
+label{display:block;font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.2px;margin-top:7px}
+button{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--bd);background:#fff;color:var(--ac);border-radius:8px;padding:10px 14px;margin:3px 4px 3px 0;cursor:pointer}button.p{background:var(--ac);color:var(--acf);border-color:var(--ac)}button:active{transform:translateY(1px)}
+nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--bd);padding:5px 4px env(safe-area-inset-bottom,0px);box-shadow:0 -5px 18px rgba(24,43,32,.07)}nav button{flex:1;border:0;border-radius:8px;margin:0 2px;padding:13px 4px;background:none;color:var(--mut);font-size:12px}nav button.on{background:#eaf0e9;color:var(--ac);font-weight:800;box-shadow:inset 0 2px 0 #879365}
+ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--bd)}li span{display:block;color:var(--mut);font-size:12px}li.off b{text-decoration:line-through;color:var(--mut)}
+.mut{color:var(--mut)}.r{display:flex;flex-wrap:wrap;justify-content:flex-end}canvas{display:block;width:100%;border:1px solid var(--bd);border-radius:10px;touch-action:manipulation;background:#f7f9f6;max-height:65vh;object-fit:contain}
+#st{font-weight:700;margin:10px 0;padding:11px 13px;border-radius:9px;background:#e8eee8;color:#294332;border-left:3px solid #879365}.dur{font-size:17px;font-weight:800;margin:0 0 8px}.d1{color:var(--ok)}.d2{color:var(--warn)}.d3{color:var(--bad)}
+dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-size:13px}dt{color:var(--mut)}dd{margin:0;text-align:right;font-weight:650}.box{border:1px solid #d8c79e;background:#faf6ec;border-radius:10px;padding:13px;margin:12px 0}svg.pl{width:100%;max-height:260px;background:#f3f6f2;border:1px solid var(--bd);border-radius:9px}
+#msg{padding:8px 2px;font-size:13px}#res .card{margin-top:12px}
+@media(min-width:700px){main{padding-top:22px}#v-a canvas{max-height:560px}nav{justify-content:center}nav button{max-width:210px;font-size:13px}}
+</style>
+<script>
+/* APATS Android bridge: persistent browser-storage API backed by native SQLite. */
+(function(){
+  try {
+    if (window.APATSNativeStorage && typeof window.APATSNativeStorage.getItem === "function") {
+      const nativeStore = window.APATSNativeStorage;
+      const memory = {};
+      const storage = {
+        getItem: function(key) {
+          key = String(key);
+          const value = nativeStore.getItem(key);
+          return value === null || value === undefined ? null : String(value);
+        },
+        setItem: function(key, value) {
+          nativeStore.setItem(String(key), String(value));
+        },
+        removeItem: function(key) { nativeStore.removeItem(String(key)); },
+        clear: function() { nativeStore.clear(); },
+        key: function(index) { return nativeStore.key(Number(index)); },
+        get length() { return Number(nativeStore.length()); }
+      };
+      Object.defineProperty(window, "localStorage", {
+        configurable: false, enumerable: true, get: function(){ return storage; }
+      });
+    }
+  } catch (e) {
+    console.error("APATS SQLite storage bridge could not initialize", e);
+  }
+})();
+</script>
+
+</head><body>
+<header><h1>ATIŞ ANALİZ VE KAYIT SİSTEMİ</h1><small>MPT-55 sıfırlama hedefi · 25 metre · 3 atış</small></header>
+<main>
+<section id="v-a">
+<div class="card">
+<label>Hedef fotoğrafı (kâğıdı dik ve tam karede çekin)</label><input type="file" id="ph" accept="image/*"></div>
+<p id="st" class="mut">Fotoğraf seçin.</p>
+<canvas id="cv" width="300" height="200"></canvas>
+<div><button id="un">Geri al</button><button id="rs">Sıfırla</button><button id="go" class="p">Analiz et</button></div>
+<div id="dp" class="box" hidden><b>Mermi girişinde eksik var. İki mermi aynı noktada mı?</b><div style="margin-top:8px"><button id="dy">Evet</button><button id="dn">Hayır</button></div>
+<div id="d2" hidden><p class="mut">Hangi noktada iki mermi var?</p><button data-k="0">1. atış çift</button><button data-k="1">2. atış çift</button></div></div>
+<div id="cf" class="box" hidden><b>Mermi giriş işaretleri doğru mu?</b><div style="margin-top:8px"><button id="cy" class="p">Evet</button><button id="cn">Hayır</button></div></div>
+<p id="msg" class="mut" role="status"></p>
+<div id="res"></div>
+</section>
+<section id="v-p" hidden>
+<div class="card"><label>Ad soyad</label><input id="pa"><label>Rütbe</label><input id="pr"><label>Sicil</label><input id="pn"><button class="p" id="pad">Personel ekle</button><p id="pm" class="mut" role="status"></p></div>
+<ul id="pl"></ul>
+</section>
+<section id="v-k" hidden>
+<label>Personel</label><select id="kf"></select>
+<ul id="kl"></ul>
+</section>
+<section id="v-s" hidden>
+<div class="card"><label>Grup yayılımı sınırı, en uzak iki atış arası (cm)</label><input id="s1" type="number" step="0.1">
+<label>Siyah bölge genişliği (cm)</label><input id="s2" type="number" step="0.1">
+<label>Siyah bölge yüksekliği (cm)</label><input id="s3" type="number" step="0.05">
+<button class="p" id="sv">Ayarları kaydet</button><p id="sm" class="mut" role="status"></p>
+<p class="mut">Bu değerler örnektir; yetkili makamın belirlediği eşiklerle değiştirin. Her analiz kendi eşik sürümüyle saklanır. Veriler yalnızca bu cihazın tarayıcısında tutulur.</p></div>
+</section>
+</main>
+<nav><button data-v="a" class="on">Analiz</button><button data-v="p">Personel</button><button data-v="k">Kayıtlar</button><button data-v="s">Ayarlar</button></nav>
+<script>
+const $=s=>document.querySelector(s);
+const E=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let db={people:[],recs:[],cfg:{spread:3,w:7,h:3.75,ver:1}};
+try{const t=localStorage.getItem("atis_v1");if(t)db=JSON.parse(t)}catch(e){}
+const save=()=>{try{localStorage.setItem("atis_v1",JSON.stringify(db));return true}catch(e){return false}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const DN={1:"DURUM 1: Başarılı",2:"DURUM 2: Başarılı / Sıfırlama gerekli",3:"DURUM 3: Dağınık atış (başarısız)"};
+let img=null,pts=[],dup=false,last=null,blk=null,autoSh=false;
+const cv=$("#cv");
+const STEP=["Kalibrasyon 1/3 (mavi): nişan noktasına, gri daire merkezine dokunun","Kalibrasyon 2/3 (mavi): siyah bölgenin sol üst köşesine dokunun","Kalibrasyon 3/3 (mavi): siyah bölgenin sağ üst köşesine dokunun","Şimdi atış 1/3 (kırmızı, ateş sırasına göre): mermi girişine dokunun","Atış 2/3 (kırmızı): mermi girişine dokunun","Atış 3/3 (kırmızı): mermi girişine dokunun","Altı nokta işaretlendi. Analiz edin."];
+function go(v){document.querySelectorAll("section").forEach(s=>s.hidden=s.id!=="v-"+v);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));({a:ra,p:rp,k:rk,s:rs})[v]();window.scrollTo(0,0)}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
+const msg=t=>{$("#msg").textContent=t};
+function opts(all){const a=db.people.filter(p=>all||!p.off);return (all?'<option value="">Tümü</option>':'<option value="">Personel seçin</option>')+a.map(p=>`<option value="${p.id}">${E(p.ad)} (${E(p.sicil)})</option>`).join("")}
+function ra(){draw()}
+function rp(){$("#pl").innerHTML=db.people.length?db.people.map(p=>`<li class="${p.off?"off":""}"><div><b>${E(p.ad)}</b><span>${E(p.rutbe)} / ${E(p.sicil)}${p.off?" / pasif":""}</span></div><div class="r"><button data-h="${p.id}">Geçmiş</button><button data-t="${p.id}">${p.off?"Aktif et":"Pasife al"}</button></div></li>`).join(""):'<p class="mut">Henüz personel yok. Yukarıdaki formdan ilk kaydı ekleyin.</p>'}
+$("#pad").onclick=()=>{const ad=$("#pa").value.trim(),ru=$("#pr").value.trim(),si=$("#pn").value.trim(),m=$("#pm");
+if(!ad||!ru||!si){m.textContent="Ad soyad, rütbe ve sicil zorunludur.";return}
+if(db.people.some(p=>p.sicil===si)){m.textContent="Bu sicil numarası zaten kayıtlı.";return}
+db.people.push({id:uid(),ad,rutbe:ru,sicil:si,off:false});if(!save()){m.textContent="Kayıt yapılamadı.";return}
+$("#pa").value=$("#pr").value=$("#pn").value="";m.textContent="Personel eklendi.";rp()};
+$("#pl").onclick=e=>{const t=e.target.dataset.t,h=e.target.dataset.h;
+if(t){const p=db.people.find(x=>x.id===t);p.off=!p.off;save();rp()}
+if(h){go("k");$("#kf").value=h;rk(h)}};
+function rk(sel){const f=$("#kf"),cur=sel||f.value;f.innerHTML=opts(true);f.value=cur||"";
+const L=db.recs.filter(r=>!f.value||r.pid===f.value).slice().reverse();
+$("#kl").innerHTML=L.length?L.map(r=>{const p=db.people.find(x=>x.id===r.pid);return `<li><div><b>${E(p?p.ad:"?")}</b><span>${new Date(r.t).toLocaleString("tr-TR")} / yayılım ${r.sp.toFixed(1)} cm / eşik sürüm ${r.ver}</span><span class="d${r.d}">${DN[r.d]}${r.dup?" (1 atış çift sayıldı)":""}</span></div><button data-x="${r.id}">Sil</button></li>`}).join(""):'<p class="mut">Kayıt yok. Analiz sonucunu kaydedince burada görünür.</p>'}
+$("#kf").onchange=()=>rk();
+$("#kl").onclick=e=>{const x=e.target.dataset.x;if(x&&confirm("Bu kayıt silinsin mi?")){db.recs=db.recs.filter(r=>r.id!==x);save();rk()}};
+function rs(){$("#s1").value=db.cfg.spread;$("#s2").value=db.cfg.w;$("#s3").value=db.cfg.h}
+$("#sv").onclick=()=>{const a=+$("#s1").value,b=+$("#s2").value,c=+$("#s3").value;
+if(!(a>0&&b>0&&c>0)){$("#sm").textContent="Tüm değerler sıfırdan büyük olmalı.";return}
+db.cfg={spread:a,w:b,h:c,ver:db.cfg.ver+1};save();$("#sm").textContent="Kaydedildi. Eşik sürümü "+db.cfg.ver+"."};
+$("#ph").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
+im.onload=()=>{img=im;const k=Math.min(1,1600/im.width);cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);reset();otomatik()};
+im.onerror=()=>msg("Fotoğraf açılamadı. Başka bir dosya seçin.");im.src=URL.createObjectURL(f)};
+function clearPhoto(){if(img&&img.src)URL.revokeObjectURL(img.src);img=null;$("#ph").value="";cv.width=300;cv.height=200;cv.getContext("2d").clearRect(0,0,300,200);pts=[];dup=false;last=null;blk=null;autoSh=false;$("#cf").hidden=true;$("#res").innerHTML="";$("#dp").hidden=true;draw()}
+function reset(){pts=[];dup=false;last=null;blk=null;autoSh=false;$("#cf").hidden=true;$("#res").innerHTML="";$("#dp").hidden=true;msg("");draw()}
+function draw(){const c=cv.getContext("2d");if(!img){$("#st").textContent="Fotoğraf seçin.";return}
+c.drawImage(img,0,0,cv.width,cv.height);const R=cv.width/70;c.lineWidth=R/4;if(blk){c.strokeStyle="#1976d2";c.strokeRect(blk[0],blk[1],blk[2],blk[3])}
+pts.forEach((p,i)=>{c.strokeStyle=i<3?"#1976d2":"#e53935";c.beginPath();c.arc(p[0],p[1],R,0,7);c.moveTo(p[0]-R*1.6,p[1]);c.lineTo(p[0]+R*1.6,p[1]);c.moveTo(p[0],p[1]-R*1.6);c.lineTo(p[0],p[1]+R*1.6);c.stroke()});
+$("#st").textContent=STEP[Math.min(pts.length,6)]}
+cv.onclick=e=>{if(!img||pts.length>=6)return;const r=cv.getBoundingClientRect();pts.push([(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]);autoSh=false;$("#cf").hidden=true;$("#dp").hidden=true;draw()};
+$("#un").onclick=()=>{pts.pop();autoSh=false;$("#cf").hidden=true;$("#dp").hidden=true;draw()};
+$("#rs").onclick=reset;
+$("#go").onclick=()=>{if(!img)return msg("Önce hedef fotoğrafını seçin.");
+if(pts.length<3)return msg("Önce üç kalibrasyon noktasını işaretleyin.");const n=pts.length-3;msg("");$("#cf").hidden=true;
+if(n===3)return run(pts.slice(3),false);
+if(n===2){$("#d2").hidden=true;$("#dp").hidden=false;return}
+msg(n===0?"Mavi işaretler kalibrasyon noktalarıdır. Şimdi üç mermi girişini işaretleyin; kırmızı görünecekler.":"Üç atış tespit edilmeden değerlendirme tamamlanmaz. İşaretlenen atış: "+n)};
+$("#dy").onclick=()=>{$("#d2").hidden=false};
+$("#dn").onclick=()=>{$("#dp").hidden=true;msg("Analiz tamamlanmadı. Eksik mermi girişini işaretleyin.")};
+$("#d2").onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;const s=pts.slice(3);s.push(s[+k].slice());$("#dp").hidden=true;run(s,true)};
+const FK={n:["Nefes kontrolü","nefes verilip doğal duraklamada ateş edilmeli; nefes tutulurken uzun süre beklenmemeli"],t:["Tetik kontrolü","tetik, nişan bozulmadan yavaş ve düzgün baskıyla düşürülmeli; ateşin ne zaman alacağı bilinmemeli"],k:["Kaynak yapma","yanak dipçikte her atışta aynı noktaya oturmalı, göz–gez mesafesi sabit kalmalı"],o:["Dipçiği omuz çukuruna yerleştirme","dipçik her atışta aynı yere oturmalı; yer değişirse isabet noktası da değişir"],s:["Sol el ve sol kol","sol el tüfeği taşır, sol kol mümkünse kemik desteğiyle altında durur"],g:["Kabzayı kavrama","sağ el kabzayı sıkıca ama kasılmadan kavramalı"],d:["Sağ kol ve sağ dirsek","dirsek, omuz çukurunun oluşmasına yardım edecek şekilde konumlanmalı"],r:["Rahat duruş","kaslar değil iskelet sistemi tüfeği taşımalı; zorlanan vücut titrer"]};
+function nedenler(P,hx,hy,dd,C){
+const R=[];R.f=[];
+if(dd===1)return R;
+if(dd===2){R.push("Grup kompakt ama hedef dışında: bu tablo çoğunlukla silahın nişan ayarının (sıfırlama) bozuk olduğunu gösterir; atıcı hatası olasılığı düşüktür; aşağıda bir hata deseni eşleşirse atıcı kaynaklı olabilir.");return R}
+const d=[[0,1],[0,2],[1,2]].map(([a,b])=>({a,b,v:Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1])}));
+const m=d.reduce((x,y)=>y.v<x.v?y:x);
+if(m.v<=C.spread*0.5){const o=[0,1,2].find(i=>i!==m.a&&i!==m.b),mx=(P[m.a][0]+P[m.b][0])/2,my=(P[m.a][1]+P[m.b][1])/2,ox=Math.abs(P[o][0]-mx),oy=Math.abs(P[o][1]-my);
+const y=oy>=ox;R.push(`Atış ${o+1} diğer ikisinden ayrılıyor (iki atış yakın, bir atış uzak). Tek atışlık hata olası: `+(y?"atış anında nefes kontrolü hatası veya nişan yüksekliği (kaynak) hatası.":"tetik çekişi hatası veya yan nişan (kaynak) hatası."));R.f=y?["n","k","s"]:["t","g","k"];return R}
+if(hy>=hx*1.5){R.push("Yayılım dikey ağırlıklı: nefes kontrolü hatası veya arpacık yüksekliğinde (kaynak) tutarsızlık olası.");R.f=["n","s","o","k"];return R}
+if(hx>=hy*1.5){R.push("Yayılım yatay ağırlıklı: tetik çekişi (yana çekme), gez-arpacık hizası (kaynak) hatası veya yan rüzgâr olası.");R.f=["t","g","d","k"];return R}
+R.push("Atışlar belirli bir yönde toplanmıyor: neden belirsiz. Duruş, silah desteği, tetik ve nefes gibi birden çok etken olabilir; fotoğraftan ayırt edilemez.");R.f=["r","o","d","g"];return R}
+const HT={a:{a:"İsabetler dağınık, grup büyük",n:"Dipçik ve yanak her atışta farklı yere oturuyor",c:"Kaynak ve omuz çukurunu sabitle; üç köşe teşkili istasyonunda çalış"},
+b:{a:"İsabetler sola-aşağı kayıyor (sağ elini kullanan atıcıda)",n:"Tetiği çekerken silahı çekiştirme, ateşi beklemeden kasılma",c:"Tetiği yavaş ve düz baskıyla düşür; havalı tüfekte kuru tetik çalış"},
+c:{a:"İsabetler sürekli yukarıda veya aşağıda",n:"Göz–gez–arpacık hizası bozuk ya da nefes kontrolü yok",c:"Hizalama istasyonuna dön; nefesin doğal duraklamasında ateş et"},
+e:{a:"İlk atıştan sonra isabet düşüyor",n:"Vücut kaslarla taşınıyor, yorulma ve titreme",c:""}};
+function hatalar(P,hx,hy,dd,C,dx,dy,dp){const k=[];if(dd===1)return k;
+if(dd===3)k.push("a");
+if(dx<-0.5&&dy<-0.5)k.push("b");
+if((Math.abs(dy)>=1&&Math.abs(dy)>=1.5*Math.abs(dx))||(dd===3&&hy>=1.5*hx))k.push("c");
+if(!dp&&P[0][1]>P[1][1]&&P[0][1]>P[2][1]&&P[0][1]-(P[1][1]+P[2][1])/2>=0.3*C.spread)k.push("e");
+return k}
+function gri(){const W=Math.min(900,cv.width),H=Math.round(cv.height*W/cv.width),t=document.createElement("canvas");t.width=W;t.height=H;const c=t.getContext("2d");c.drawImage(img,0,0,W,H);const d=c.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);for(let i=0;i<W*H;i++)g[i]=d[4*i]*.3+d[4*i+1]*.59+d[4*i+2]*.11;return{g,W,H,k:cv.width/W}}
+function otsu(g){const h=new Array(256).fill(0);for(let i=0;i<g.length;i++)h[g[i]]++;const n=g.length;let s=0;for(let i=0;i<256;i++)s+=i*h[i];let sb=0,wb=0,m=0,t=0;for(let i=0;i<256;i++){wb+=h[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*h[i];const mb=sb/wb,mf=(s-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>m){m=v;t=i}}return t}
+function erode(m,W,H,r){const S=new Int32Array((W+1)*(H+1));for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=m[y*W+x];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+row}}
+const o=new Uint8Array(W*H),n=(2*r+1)*(2*r+1);
+for(let y=r;y<H-r;y++)for(let x=r;x<W-r;x++){const a=S[(y+r+1)*(W+1)+x+r+1]-S[(y-r)*(W+1)+x+r+1]-S[(y+r+1)*(W+1)+x-r]+S[(y-r)*(W+1)+x-r];if(a===n)o[y*W+x]=1}return o}
+function comps(m,W,H){const L=new Int32Array(W*H),out=[],st=[];let id=0;for(let i=0;i<W*H;i++){if(!m[i]||L[i])continue;id++;let n=0,sx=0,sy=0,x0=W,y0=H,x1=0,y1=0;st.push(i);L[i]=id;
+while(st.length){const p=st.pop(),x=p%W,y=(p-x)/W;n++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+const nb=[];if(x>0)nb.push(p-1);if(x<W-1)nb.push(p+1);if(y>0)nb.push(p-W);if(y<H-1)nb.push(p+W);
+for(const q of nb){if(L[q]||!m[q])continue;L[q]=id;st.push(q)}}
+out.push({n,cx:sx/n,cy:sy/n,x0,y0,x1,y1})}return out}
+function parlak(g,W,H,x0,y0,x1,y1,r1,s,dpx,T){const a=Math.max(0,Math.round(x0+2*r1)),b=Math.min(W,Math.round(x1-2*r1)),c=Math.max(0,Math.round(y0+2*r1)),d=Math.min(H,Math.round(y1-2*r1));if(b-a<5||d-c<5)return[];
+const h=new Array(256).fill(0);let n=0;for(let y=c;y<d;y++)for(let x=a;x<b;x++){h[g[y*W+x]]++;n++}
+let md=0,acc=0;for(;md<256;md++){acc+=h[md];if(acc>=n/2)break}
+const tb=md+Math.max(20,.4*(T-md)),m=new Uint8Array(W*H);
+for(let y=c;y<d;y++)for(let x=a;x<b;x++)if(g[y*W+x]>tb)m[y*W+x]=1;
+const r=Math.max(1,Math.min(Math.round(.1*s),Math.floor((dpx-1)/2)));
+return comps(erode(m,W,H,r),W,H).map(q=>{const ww=q.x1-q.x0+1+2*r,hh=q.y1-q.y0+1+2*r;return{x:q.cx,y:q.cy,w:ww,h:hh,sc:q.n/((q.x1-q.x0+1)*(q.y1-q.y0+1))*Math.min(ww,hh)/Math.max(ww,hh)-.3*Math.abs(Math.log(Math.max(ww,hh)/dpx))}}).filter(q=>q.w>=.35*dpx&&q.w<=2.2*dpx&&q.h>=.35*dpx&&q.h<=2.2*dpx&&q.sc>.2)}
+function otomatik(){msg("Görüntü inceleniyor...");setTimeout(()=>{try{oto()}catch(e){pts=[];blk=null;autoSh=false;draw();msg("Otomatik tespit başarısız oldu; noktaları elle işaretleyin.")}},30)}
+function oto(){const C=db.cfg,{g,W,H,k}=gri(),T=otsu(g),m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=g[i]<=T?1:0;
+const r1=Math.max(2,Math.round(W/200));
+const B=comps(erode(m,W,H,r1),W,H).filter(c=>c.n>=W*H*0.002&&c.n/((c.x1-c.x0+1)*(c.y1-c.y0+1))>=0.7).sort((a,b)=>b.n-a.n)[0];
+if(!B){msg("Siyah bölge otomatik bulunamadı. Kalibrasyon noktalarını elle işaretleyin; kâğıdı tam çerçevede ve düz çekin.");return}
+const x0=B.x0-r1,x1=B.x1+r1,y0=B.y0-r1,y1=B.y1+r1,bw=x1-x0,bh=y1-y0,s=bw/C.w;
+pts=[[(x0+x1)/2*k,y1*k],[x0*k,y0*k],[x1*k,y0*k]];blk=[x0*k,y0*k,bw*k,bh*k];
+const w=Math.abs((bh/bw)/(C.h/C.w)-1)>0.3?" Uyarı: siyah bölgenin oranı Ayarlar’daki ölçüyle uyuşmuyor; ölçüleri kontrol edin.":"";
+const dpx=0.56*s;if(dpx<3){draw();msg("Görüntü çözünürlüğü düşük; mermi girişlerini elle işaretleyin."+w);return}
+const m2=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m2[i]=g[i]<T*1.1?1:0;
+const r2=Math.max(1,Math.min(Math.round(.12*s),Math.floor((dpx-1)/2))),mg=8*s;
+const hs=comps(erode(m2,W,H,r2),W,H).map(c=>{const ww=c.x1-c.x0+1+2*r2,hh=c.y1-c.y0+1+2*r2;return{x:c.cx,y:c.cy,w:ww,h:hh,sc:c.n/((c.x1-c.x0+1)*(c.y1-c.y0+1))*Math.min(ww,hh)/Math.max(ww,hh)-.3*Math.abs(Math.log(Math.max(ww,hh)/dpx))}})
+.filter(c=>c.x>x0-mg&&c.x<x1+mg&&c.y>y0-mg&&c.y<y1+mg&&!(c.x>x0-2*r2&&c.x<x1+2*r2&&c.y>y0-2*r2&&c.y<y1+2*r2)&&c.w>=.35*dpx&&c.w<=2.2*dpx&&c.h>=.35*dpx&&c.h<=2.2*dpx&&c.sc>.2)
+;
+hs.push(...parlak(g,W,H,x0,y0,x1,y1,r1,s,dpx,T));hs.sort((a,b)=>b.sc-a.sc);hs.length=Math.min(3,hs.length);
+hs.forEach(h=>pts.push([h.x*k,h.y*k]));autoSh=true;
+if(hs.length===3){draw();$("#cf").hidden=false;msg("Siyah bölge otomatik bulundu."+w)}
+else if(hs.length===2){draw();$("#d2").hidden=true;$("#dp").hidden=false;msg("Siyah bölge otomatik bulundu."+w)}
+else{pts=pts.slice(0,3);autoSh=false;draw();msg("Mermi girişi otomatik tespit edilemedi. Üç mermi girişini ateş sırasına göre işaretleyin."+w)}}
+$("#cy").onclick=()=>{$("#cf").hidden=true;run(pts.slice(3),false)};
+$("#cn").onclick=()=>{$("#cf").hidden=true;pts=pts.slice(0,3);autoSh=false;draw();msg("Mermi girişlerini ateş sırasına göre dokunarak işaretleyin.")};
+function run(sh,d){const[o,l,r]=pts,C=db.cfg,s=Math.hypot(r[0]-l[0],r[1]-l[1])/C.w;
+if(s<5)return msg("Görüntü çözünürlüğü yetersiz ("+s.toFixed(1)+" piksel/cm). Hedefe yaklaşıp yeniden çekin; sonuç üretilmedi.");
+const P=sh.map(p=>[(p[0]-o[0])/s,(o[1]-p[1])/s]),cx=P.reduce((a,p)=>a+p[0],0)/3,cy=P.reduce((a,p)=>a+p[1],0)/3;
+let sp=0;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)sp=Math.max(sp,Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]));
+const ok=sp<=C.spread,ic=Math.abs(cx)<=C.w/2&&cy>=0&&cy<=C.h,dd=ok?(ic?1:2):3;
+const dx=cx,dy=cy-C.h/2,ct=v=>(Math.abs(v)/0.75).toFixed(1);
+const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),hx=Math.max(...xs)-Math.min(...xs),hy=Math.max(...ys)-Math.min(...ys);
+const nd=nedenler(P,hx,hy,dd,C),ht=hatalar(P,hx,hy,dd,C,dx,dy,d||autoSh);let fix="";if(dd===2){const a=[];if(Math.abs(dy)>.05)a.push((dy<0?"Arpacık aşağı":"Arpacık yukarı")+": "+ct(dy)+" çıt");if(Math.abs(dx)>.05)a.push((dx<0?"Gez sağa":"Gez sola")+": "+ct(dx)+" çıt");fix=a.join(", ")}
+last={d:dd,sp,cx,cy,dup:d,ver:C.ver,P};
+const pl=`<svg class="pl" viewBox="-8 -9 16 12"><rect x="${-C.w/2}" y="${-C.h}" width="${C.w}" height="${C.h}" fill="currentColor" opacity=".85"/><circle cx="0" cy="0" r=".5" fill="none" stroke="#9aa" stroke-width=".1"/>${P.map(p=>`<circle cx="${p[0]}" cy="${-p[1]}" r=".25" fill="#e53935"/>`).join("")}<path d="M${cx-.5} ${-cy}h1M${cx} ${-cy-.5}v1" stroke="#1976d2" stroke-width=".12"/></svg>`;
+$("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (nişan noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup yayılımı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread})</dd><dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd><dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
+$("#sy").onclick=()=>{$("#sq").hidden=true;$("#sf").hidden=false};
+$("#fc").onclick=()=>{$("#sf").hidden=true;$("#sq").hidden=false};
+$("#sn").onclick=()=>{clearPhoto();msg("Kayıt yapılmadı. Fotoğraf silindi.")};
+$("#fk").onclick=()=>{const ad=$("#fa").value.trim(),ru=$("#fr").value.trim(),si=$("#fs").value.trim(),m=$("#fm");
+if(!si){m.textContent="Sicil zorunludur.";return}
+let p=db.people.find(x=>x.sicil===si);
+if(!p){if(!ad||!ru){m.textContent="Yeni personel için ad soyad ve rütbe de gerekli.";return}p={id:uid(),ad,rutbe:ru,sicil:si,off:false};db.people.push(p)}
+db.recs.push({id:uid(),t:Date.now(),pid:p.id,d:last.d,sp:last.sp,cx:last.cx,cy:last.cy,dup:last.dup,ver:last.ver});
+if(!save()){m.textContent="Kayıt yapılamadı.";return}
+const nm=p.ad;clearPhoto();msg("Kaydedildi: "+nm+". Fotoğraf cihazda saklanmadı.")}}
+ra();
+</script>
+<style>
+#authGate{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+#authGate[hidden]{display:none}
+.authCard{width:min(100%,440px);background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:22px;box-shadow:0 12px 40px #0002}
+.authCard h2{margin:0 0 6px;font-size:22px}.authCard p{color:var(--mut);font-size:14px}
+.authCard input{margin:5px 0 12px}.authCard button{width:100%;margin:5px 0}
+.authTabs{display:flex;gap:8px;margin:14px 0}.authTabs button{flex:1}
+.authNotice{padding:10px;border-radius:9px;background:var(--bg);font-size:13px;color:var(--mut);margin:12px 0}
+#authMsg{min-height:22px;color:var(--bad);font-size:14px}
+#adminRequests{margin-top:12px}
+.requestItem{border:1px solid var(--bd);border-radius:9px;padding:10px;margin:8px 0}
+.requestItem small{display:block;color:var(--mut)}
+#logoutBtn{position:fixed;right:10px;top:10px;z-index:1000;width:auto;padding:7px 10px}
+</style>
+<div id="authGate">
+ <div class="authCard">
+  <h2 id="authTitle">APATS</h2>
+  <p id="authSubtitle">Çevrimdışı personel ve kayıt yönetimi</p>
+  <div id="firstAdmin">
+   <h3>İlk yönetici hesabını oluştur</h3>
+   <label>Yönetici kullanıcı adı</label><input id="setupUser" autocomplete="username" placeholder="Kullanıcı adı">
+   <label>Parola (en az 10 karakter)</label><input id="setupPass" type="password" autocomplete="new-password" placeholder="Parola">
+   <label>Parolayı tekrar gir</label><input id="setupPass2" type="password" autocomplete="new-password" placeholder="Parolayı tekrar gir">
+   <button class="p" id="setupBtn">Yönetici hesabını oluştur</button>
+  </div>
+  <div id="loginArea" hidden>
+   <label>Kullanıcı adı</label><input id="loginUser" autocomplete="username" placeholder="Kullanıcı adı">
+   <label>Parola</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Parola">
+   <button class="p" id="loginBtn">Giriş yap</button>
+   <button id="showResetBtn">Parola sıfırlama talebi oluştur</button>
+   <button id="showCreateAdminBtn">Yönetici hesabı oluştur</button>
+  </div>
+  <div id="resetArea" hidden>
+   <h3>Parola sıfırlama talebi</h3>
+   <label>Kullanıcı adı</label><input id="resetUser" placeholder="Kullanıcı adı">
+   <label>Talep açıklaması</label><input id="resetReason" placeholder="Örn. Parolamı unuttum">
+   <button class="p" id="sendResetBtn">Talebi yöneticiye gönder</button>
+   <button id="cancelResetBtn">Geri dön</button>
+  </div>
+  <div id="adminArea" hidden>
+   <h3>Yönetici işlemleri</h3>
+   <p>Bekleyen parola sıfırlama talepleri</p>
+   <div id="adminRequests"></div>
+   <button id="backLoginBtn">Giriş ekranına dön</button>
+  </div>
+  <div style="margin-top:14px;padding-top:12px;border-top:1px solid #d4ddd5">
+   <b>Veri yedeği ve geri yükleme</b>
+   <p class="mut">Dosya adı veya konumu değiştiğinde tarayıcı eski kayıtları ayrı tutabilir. Yedek dosyasıyla yönetici hesabını ve personel kayıtlarını yeni sürüme aktarabilirsiniz.</p>
+   <button id="apatsExportBackup">Yedek dosyası oluştur</button>
+   <label for="apatsImportBackup">Önceden alınmış yedeği geri yükle</label>
+   <input type="file" id="apatsImportBackup" accept=".json,application/json">
+   <p id="apatsBackupMsg" class="mut" role="status"></p>
+  </div>
+  <div class="authNotice">Bu, mevcut HTML sistemini bozmadan akışı denemek için hazırlanmış çevrimdışı arayüz prototipidir. Üretim sürümünde hesaplar Android Keystore ve güvenli yerel veritabanıyla korunmalıdır. Bu prototipteki tarayıcı depolaması tek başına kurumsal güvenlik sağlamaz.</div>
+  <div id="authMsg" role="status"></div>
+ </div>
+</div>
+<button id="logoutBtn" hidden>Oturumu kapat</button>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+ (()=>{
+ const KEY="apats_auth_prototype_v1";
+ const $=id=>document.getElementById(id);
+ const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}};
+ const write=v=>localStorage.setItem(KEY,JSON.stringify(v));
+ const msg=t=>$("authMsg").textContent=t;
+ $("apatsExportBackup").onclick=()=>{
+   try{
+     const backup={format:"APATS_BACKUP_V1",created:new Date().toISOString(),auth:localStorage.getItem(KEY),shooting:localStorage.getItem("atis_v1")};
+     const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="APATS_yedek_"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+     $("apatsBackupMsg").textContent="Yedek dosyası oluşturuldu. Güvenli bir yerde saklayın.";
+   }catch(e){$("apatsBackupMsg").textContent="Yedek oluşturulamadı."}
+ };
+ $("apatsImportBackup").onchange=async e=>{
+   const f=e.target.files&&e.target.files[0];if(!f)return;
+   try{
+     const data=JSON.parse(await f.text());
+     if(data.format!=="APATS_BACKUP_V1"||!data.auth)throw new Error("invalid");
+     const auth=JSON.parse(data.auth);if(!auth||!auth.admin||!auth.admin.hash||!auth.admin.salt)throw new Error("invalid");
+     if(!confirm("Bu işlem bu dosyadaki mevcut yönetici ve personel kayıtlarının üzerine yedekteki verileri yükler. Devam edilsin mi?"))return;
+     localStorage.setItem(KEY,data.auth);
+     if(typeof data.shooting==="string")localStorage.setItem("atis_v1",data.shooting);
+     $("apatsBackupMsg").textContent="Yedek geri yüklendi. Sayfa yeniden yüklenecek.";
+     setTimeout(()=>location.reload(),700);
+   }catch(err){$("apatsBackupMsg").textContent="Yedek okunamadı veya dosya APATS yedeği değil."}
+   e.target.value="";
+ };
+ const enc=new TextEncoder();
+ const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+ async function hash(password,salt){
+   const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+   const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:210000,hash:"SHA-256"},key,256);
+   return b64(bits);
+ }
+ function show(which){
+   ["firstAdmin","loginArea","resetArea","adminArea"].forEach(id=>$(id).hidden=id!==which);
+   msg("");
+ }
+ let activeUser=null, isAdminSession=false;
+ function enter(){
+   $("authGate").hidden=true;$("logoutBtn").hidden=false;
+   document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="visible");
+   $("apatsAdminTools").hidden=true;$("apatsProfile").hidden=true;
+   if(!$("apatsToolbar")){
+     const bar=document.createElement("div");bar.id="apatsToolbar";bar.style.cssText="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding:10px";
+     const prof=document.createElement("button");prof.className="apatsSecondary";prof.textContent="Profilim";prof.onclick=showMyProfile;
+     const admin=document.createElement("button");admin.className="apatsSecondary";admin.textContent="Personel / Hesap Yönetimi";admin.id="apatsAdminOpen";admin.onclick=()=>{if(!isAdminSession)return; $("apatsAdminTools").hidden=false;renderUsers();};
+     bar.append(prof,admin);document.body.insertBefore(bar,document.body.firstChild);
+   }
+   $("apatsAdminOpen").hidden=!isAdminSession;
+ }
+ function leave(){
+   $("authGate").hidden=false;$("logoutBtn").hidden=true;
+   document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="hidden");
+   const state=read();show(state&&state.admin?"loginArea":"firstAdmin");
+ }
+ function renderRequests(){
+   const state=read(), box=$("adminRequests"), pending=(state.requests||[]).filter(x=>x.status==="pending");
+   box.innerHTML=pending.length?pending.map(r=>`<div class="requestItem"><b>${r.user.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</b><small>${new Date(r.created).toLocaleString("tr-TR")}</small><p>${r.reason.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</p><button data-approve="${r.id}" class="p">Onayla</button><button data-reject="${r.id}">Reddet</button></div>`).join(""):"Bekleyen talep yok.";
+ }
+ $("setupBtn").onclick=async()=>{
+   const existing=read();
+   if(existing&&existing.admin){show("loginArea");$("authTitle").textContent="APATS – Yönetici / Personel Girişi";msg("Yönetici hesabı zaten kayıtlı. Yeni hesap oluşturulamaz; mevcut hesabınızla giriş yapın.");return}
+   const user=$("setupUser").value.trim(),p=$("setupPass").value,p2=$("setupPass2").value;
+   if(!user||p.length<10||p!==p2){msg("Kullanıcı adı girin; parola en az 10 karakter olmalı ve tekrar alanıyla eşleşmeli.");return}
+   if(!crypto.subtle){msg("Güvenli parola özeti bu tarayıcıda desteklenmiyor.");return}
+   const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+   try{write({admin:{user,salt,hash:await hash(p,salt)},users:[],requests:[],created:new Date().toISOString()});show("loginArea");$("authTitle").textContent="Yönetici hesabı oluşturuldu";msg("Şimdi yönetici hesabınızla giriş yapın.");}
+   catch(e){msg("Hesap oluşturulamadı.")}
+ };
+ $("loginBtn").onclick=async()=>{
+   const s=read(),u=$("loginUser").value.trim(),p=$("loginPass").value;
+   if(!s||!s.admin){show("firstAdmin");return}
+   try{
+     if(u===s.admin.user && await hash(p,s.admin.salt)===s.admin.hash){
+       activeUser={user:s.admin.user,fullName:"Sistem Yöneticisi",role:"admin"};isAdminSession=true;enter();$("loginPass").value="";return;
+     }
+     const person=(s.users||[]).find(x=>x.user===u);
+     if(!person || !person.salt || await hash(p,person.salt)!==person.hash){msg("Kullanıcı adı veya parola hatalı.");return}
+     activeUser=person;isAdminSession=false;enter();$("loginPass").value="";
+   }catch(e){msg("Giriş doğrulanamadı.")}
+ };
+ $("showResetBtn").onclick=()=>{show("resetArea");$("resetUser").value=$("loginUser").value.trim()};
+ $("showCreateAdminBtn").onclick=()=>{
+   const state=read();
+   if(state&&state.admin){
+     show("loginArea");
+     $("authTitle").textContent="APATS – Yönetici / Personel Girişi";
+     msg("Yönetici hesabı zaten kayıtlı. Yeni hesap oluşturulamaz; mevcut hesabınızla giriş yapın.");
+     return;
+   }
+   $("authTitle").textContent="APATS – İlk Kurulum";
+   show("firstAdmin");
+ };
+ $("cancelResetBtn").onclick=()=>show("loginArea");
+ $("sendResetBtn").onclick=()=>{
+   const s=read(),u=$("resetUser").value.trim(),reason=$("resetReason").value.trim();
+   if(!s||!u||!reason){msg("Kullanıcı adı ve açıklama zorunludur.");return}
+   if(u===s.admin.user){msg("Yönetici hesabı için başka bir yönetici bulunmadığından bu ekrandan talep oluşturulamaz. Yönetici kurtarma prosedürü ayrıca tasarlanmalıdır.");return}
+   if(!(s.users||[]).some(x=>x.user===u)){msg("Bu kullanıcı bulunamadı.");return}
+   s.requests=s.requests||[];s.requests.push({id:Date.now().toString(36),user:u,reason,created:Date.now(),status:"pending"});write(s);
+   show("loginArea");msg("Talep bu cihazdaki yönetici paneline kaydedildi.");
+ };
+ $("adminRequests").onclick=e=>{
+   const approve=e.target.dataset.approve,reject=e.target.dataset.reject;if(!approve&&!reject)return;
+   const s=read(),r=s.requests.find(x=>x.id===(approve||reject));if(!r)return;
+   r.status=approve?"approved":"rejected";r.reviewed=Date.now();write(s);renderRequests();
+   msg(approve?"Talep onaylandı. Kullanıcı için güvenli parola yenileme akışı sonraki geliştirme adımında bağlanacak.":"Talep reddedildi.");
+ };
+ $("backLoginBtn").onclick=()=>show("loginArea");
+ $("logoutBtn").onclick=()=>{activeUser=null;isAdminSession=false;leave();};
+ // Prototype: admin opens local request inbox from login by entering the reserved admin username
+ $("loginUser").addEventListener("change",()=>{
+   const s=read();if(s&&s.admin&&$("loginUser").value.trim()===s.admin.user){
+     $("adminShortcut").hidden=false;
+   }
+ });
+ const shortcut=document.createElement("button");shortcut.id="adminShortcut";shortcut.textContent="Yönetici talep kutusu";shortcut.hidden=true;
+ shortcut.onclick=()=>{show("adminArea");renderRequests()};
+ $("loginArea").appendChild(shortcut);
+
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function renderUsers(){
+   const s=read(),box=$("apUserList");if(!s){box.textContent="Kayıt bulunamadı.";return}
+   box.innerHTML=(s.users||[]).length?(s.users||[]).map(x=>`<div class="apatsUser"><b>${esc(x.fullName)}</b> — ${esc(x.rank)}<div class="apatsMuted">Sicil: ${esc(x.registry)} · Birlik: ${esc(x.unit)} · Kullanıcı: ${esc(x.user)} · Rol: ${esc(x.role)}</div><button class="apatsSecondary" data-profile="${esc(x.user)}">Profili görüntüle</button></div>`).join(""):"Henüz personel hesabı oluşturulmadı.";
+ }
+ function showMyProfile(){
+   if(!activeUser)return;
+   const x=activeUser;
+   const fields=[["Adı soyadı","fullName"],["Rütbesi","rank"],["Sicil numarası","registry"],["Görevi","duty"],["Birliği","unit"],["Kayıtlı e-posta","email"],["Kayıtlı telefon","phone"],["Kullanıcı adı","user"],["Yetki seviyesi","role"],["Hesap durumu","status"]];
+   $("apProfileDetails").innerHTML=fields.map(([label,key])=>`<div class="apatsProfileRow"><span>${esc(label)}</span><span class="apatsProfileValue"><b>${esc(x[key]||(key==="status"?"Aktif":"Belirtilmedi"))}</b>${isAdminSession?`<button class="apatsEditBtn" title="${esc(label)} bilgisini düzelt" aria-label="${esc(label)} bilgisini düzelt" data-editfield="${key}">✎</button>`:""}</span></div>`).join("");
+   $("apatsAdminTools").hidden=true;$("apatsProfile").hidden=false;
+ }
+ $("apProfileDetails").onclick=e=>{
+   const key=e.target.dataset.editfield;if(!key||!isAdminSession||!activeUser)return;
+   const labels={fullName:"Adı soyadı",rank:"Rütbesi",registry:"Sicil numarası",duty:"Görevi",unit:"Birliği",email:"Kayıtlı e-posta",phone:"Kayıtlı telefon",user:"Kullanıcı adı",role:"Yetki seviyesi",status:"Hesap durumu"};
+   const updated=prompt(labels[key]+" bilgisini düzelt:",activeUser[key]||(key==="status"?"Aktif":""));
+   if(updated===null)return;
+   const value=updated.trim();if(!value){alert("Bu alan boş bırakılamaz.");return}
+   if(key==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)){alert("Geçerli bir e-posta adresi girin.");return}
+   const s=read();s.users=s.users||[];const target=s.users.find(u=>u.user===activeUser.user);if(!target)return;
+   if(key==="user"&&s.users.some(u=>u!==target&&u.user===value)){alert("Bu kullanıcı adı başka bir personelde kayıtlı.");return}
+   if(key==="registry"&&s.users.some(u=>u!==target&&u.registry===value)){alert("Bu sicil numarası başka bir personelde kayıtlı.");return}
+   target[key]=value;write(s);activeUser=target;renderUsers();showMyProfile();
+ };
+ $("apCreateUser").onclick=async()=>{
+   if(!isAdminSession){$("apAdminMessage").textContent="Bu işlem için yönetici oturumu gerekir.";return}
+   const vals={fullName:$("apFullName").value.trim(),rank:$("apRank").value.trim(),registry:$("apRegistry").value.trim(),duty:$("apDuty").value.trim(),unit:$("apUnit").value.trim(),email:$("apEmail").value.trim(),phone:$("apPhone").value.trim(),user:$("apUsername").value.trim(),role:$("apRole").value,status:"Aktif"};
+   if(!vals.fullName||!vals.rank||!vals.registry||!vals.duty||!vals.unit||!vals.email||!vals.user){$("apAdminMessage").textContent="Ad soyad, rütbe, sicil, görev, birlik, e-posta ve kullanıcı adı zorunludur.";return}
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals.email)){$("apAdminMessage").textContent="Geçerli bir e-posta adresi girin.";return}
+   const s=read();s.users=s.users||[];
+   if(vals.user===s.admin.user||s.users.some(x=>x.user===vals.user)||s.users.some(x=>x.registry===vals.registry)){$("apAdminMessage").textContent="Bu kullanıcı adı veya sicil zaten kayıtlı.";return}
+   const tempPass="Ap"+crypto.getRandomValues(new Uint32Array(2)).join("").slice(0,10)+"!";
+   const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+   try{
+     vals.salt=salt;vals.hash=await hash(tempPass,salt);vals.created=new Date().toISOString();
+     s.users.push(vals);write(s);renderUsers();
+     const accountText=`APATS PERSONEL HESAP BİLGİLERİ
+Adı Soyadı: ${vals.fullName}
+Rütbesi: ${vals.rank}
+Sicil: ${vals.registry}
+Görevi: ${vals.duty}
+Birliği: ${vals.unit}
+E-posta: ${vals.email}
+Telefon: ${vals.phone||"Belirtilmedi"}
+Kullanıcı Adı: ${vals.user}
+Geçici Şifre: ${tempPass}
+
+İlk girişten sonra parolanızı değiştiriniz.`;
+     $("apAdminMessage").textContent="Hesap cihazda oluşturuldu. Bilgileri kopyalayıp kendi e-posta programınızdan gönderebilirsiniz.";
+     let panel=document.getElementById("apAccountCopyPanel");
+     if(!panel){panel=document.createElement("div");panel.id="apAccountCopyPanel";panel.className="apatsCopyPanel";$("apAdminMessage").after(panel);}
+     panel.innerHTML=`<div id="apAccountCopyText"></div><button class="apatsAction" id="apCopyAccountInfo">Hesap Bilgilerini Kopyala</button><span id="apCopyStatus" class="apatsMuted"></span>`;
+     $("apAccountCopyText").textContent=accountText;
+     $("apCopyAccountInfo").onclick=async()=>{
+       try{
+         if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(accountText);
+         else{const ta=document.createElement("textarea");ta.value=accountText;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}
+         $("apCopyStatus").textContent="Bilgiler kopyalandı. E-posta programınıza yapıştırabilirsiniz.";
+       }catch(e){$("apCopyStatus").textContent="Otomatik kopyalama desteklenmedi. Metni basılı tutup kopyalayın.";}
+     };
+     ["apFullName","apRank","apRegistry","apDuty","apUnit","apEmail","apPhone","apUsername"].forEach(id=>$(id).value="");
+   }catch(e){$("apAdminMessage").textContent="Hesap oluşturulurken hata oluştu."}
+ };
+ $("apUserList").onclick=e=>{
+   const u=e.target.dataset.profile;if(!u||!isAdminSession)return;
+   const s=read(),x=(s.users||[]).find(v=>v.user===u);if(!x)return;
+   activeUser=x;showMyProfile();
+ };
+ $("apCloseAdmin").onclick=()=>$("apatsAdminTools").hidden=true;
+ $("apCloseProfile").onclick=()=>$("apatsProfile").hidden=true;
+
+ // Uygulama her açıldığında önce giriş ekranını göster.
+ // İlk yönetici hesabı yalnızca kullanıcı alttaki seçeneğe dokunursa oluşturulur.
+ show("loginArea");
+ $("authTitle").textContent="APATS – Yönetici / Personel Girişi";
+ document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="hidden");
+ })();
+});
+</script>
+
+
+<style>
+#apatsAdminTools{max-width:900px;margin:18px auto;padding:16px;border:1px solid #d8dee8;border-radius:14px;background:#fff;color:#182230}
+#apatsAdminTools h2,#apatsProfile h2{margin:0 0 12px}
+.apatsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+#apatsAdminTools label{display:block;font-size:13px;margin:8px 0 4px}
+#apatsAdminTools input,#apatsAdminTools select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px}
+.apatsAction{padding:10px 14px;border:0;border-radius:8px;background:#183b66;color:#fff;margin:10px 6px 4px 0}
+.apatsSecondary{padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#182230}
+.apatsUser{padding:12px;border:1px solid #e2e8f0;border-radius:10px;margin:8px 0}
+.apatsMuted{color:#64748b;font-size:13px}
+#apatsProfile{max-width:900px;margin:18px auto;padding:16px;border:1px solid #d8dee8;border-radius:14px;background:#fff;color:#182230}
+.apatsProfileRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #edf0f4}.apatsProfileValue{display:flex;align-items:center;gap:8px;text-align:right}.apatsEditBtn{border:0;background:transparent;color:#24558a;font-size:18px;padding:5px;cursor:pointer}.apatsCopyPanel{padding:12px;border:1px solid #cbd5e1;border-radius:10px;margin-top:12px;white-space:pre-wrap;word-break:break-word}
+.apatsProfileRow span:first-child{color:#64748b}
+</style>
+<section id="apatsAdminTools" hidden>
+ <h2>Personel ve hesap yönetimi</h2>
+ <p class="apatsMuted">Yalnızca yönetici oturumu açıkken kullanılmalıdır. Hesaplar bu cihazda yerel olarak saklanır.</p>
+ <h3>Yeni personel hesabı oluştur</h3>
+ <div class="apatsGrid">
+  <div><label>Adı soyadı</label><input id="apFullName"></div>
+  <div><label>Rütbesi</label><input id="apRank"></div>
+  <div><label>Sicil numarası</label><input id="apRegistry"></div>
+  <div><label>Görevi</label><input id="apDuty"></div>
+  <div><label>Birliği</label><input id="apUnit"></div>
+  <div><label>Kayıtlı e-posta</label><input id="apEmail" type="email"></div>
+  <div><label>Kayıtlı telefon numarası</label><input id="apPhone" type="tel"></div>
+  <div><label>Kullanıcı adı</label><input id="apUsername"></div>
+  <div><label>Yetki seviyesi</label><select id="apRole"><option value="personel">Personel</option><option value="amir">Birim yetkilisi</option><option value="goruntuleyici">Görüntüleyici</option></select></div>
+ </div>
+ <button class="apatsAction" id="apCreateUser">Hesabı oluştur ve e-posta hazırla</button>
+ <p class="apatsMuted" id="apAdminMessage" role="status"></p>
+ <h3>Kayıtlı personeller</h3><div id="apUserList"></div>
+ <button class="apatsSecondary" id="apCloseAdmin">Yönetim alanını kapat</button>
+</section>
+<section id="apatsProfile" hidden>
+ <h2>Personel Profilim</h2>
+ <div id="apProfileDetails"></div>
+ <p class="apatsMuted">Kişisel bilgileriniz bu cihazdaki yerel uygulama verisinde saklanır. Değişiklik talepleri yönetici tarafından yapılmalıdır.</p>
+ <button class="apatsSecondary" id="apCloseProfile">Profili kapat</button>
+</section>
+
+<style>
+#authGate{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+#apatsToolbar #logoutBtn{position:static;margin:0;padding:9px 12px}
+input[type=file]{font-size:14px}
+</style>
+<script>
+/* APATS web: iPhone'a uygun yedekleme ve çevrimdışı çalışma. */
+document.addEventListener("DOMContentLoaded",function(){
+  var $=function(id){return document.getElementById(id)};
+  var imp=$("apatsImportBackup");
+  // iOS "Dosyalar" seçicisi .json uzantısını bazen gri gösterir; tüm dosyalara izin ver, içerik zaten doğrulanıyor.
+  if(imp)imp.removeAttribute("accept");
+  // Telefonda "Oturumu kapat" diğer düğmelerin üstüne binmesin: üst araç çubuğuna taşı.
+  new MutationObserver(function(){var bar=$("apatsToolbar"),lo=$("logoutBtn");
+    if(bar&&lo&&lo.parentNode!==bar)bar.appendChild(lo);}).observe(document.body,{childList:true});
+  var exp=$("apatsExportBackup");
+  if(exp)exp.onclick=async function(){
+    var msg=$("apatsBackupMsg");
+    try{
+      var backup={format:"APATS_BACKUP_V1",created:new Date().toISOString(),auth:localStorage.getItem("apats_auth_prototype_v1"),shooting:localStorage.getItem("atis_v1")};
+      var name="APATS_yedek_"+new Date().toISOString().slice(0,10)+".json";
+      var text=JSON.stringify(backup,null,2);
+      var file=null;try{file=new File([text],name,{type:"application/json"})}catch(e){}
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+        try{await navigator.share({files:[file],title:"APATS yedeği"});
+          msg.textContent="Yedek hazırlandı. \"Dosyalar'a Kaydet\" seçtiyseniz dosya iPhone'unuzda.";return;}
+        catch(e){if(e&&e.name==="AbortError"){msg.textContent="Yedekleme iptal edildi.";return}}
+      }
+      var url=URL.createObjectURL(new Blob([text],{type:"application/json"})),a=document.createElement("a");
+      a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);
+      msg.textContent="Yedek dosyası oluşturuldu. Güvenli bir yerde saklayın.";
+    }catch(e){msg.textContent="Yedek oluşturulamadı."}
+  };
+});
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
+  window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+}
+</script>
+</body></html>
