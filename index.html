@@ -3,7 +3,7 @@
 <title>APATS</title>
 <!-- APATS iPhone web sürümü (PWA) eklemeleri -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1b2a24">
+<meta name="theme-color" content="#17251f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -654,117 +654,6 @@ Geçici Şifre: ${tempPass}
  <button class="apatsSecondary" id="apCloseProfile">Profili kapat</button>
 </section>
 
-<!-- APATS arayüz v2 (koyu tema + ana sayfa panosu). Tüm sürümlerde (Android, iPhone, Mac/Windows) ortak. -->
-<style id="apatsUi2">
-:root{--bg:#22252f;--fg:#eceef4;--card:#14171e;--panel:#0e1015;--mut:#9aa0b2;--ac:#5a6285;--acf:#fff;--bd:#2a2e3a;--ok:#5fd08e;--warn:#f2b84f;--bad:#ff7b6b;color-scheme:dark}
-body{background:var(--bg);color:var(--fg)}
-header{position:relative;background:linear-gradient(135deg,#1b2a24 0%,#24364b 55%,#3a2f5c 100%);text-align:center;padding:22px 16px 58px;border:0;box-shadow:none}
-header h1{font-size:22px;color:#fff;margin:0;max-width:none;letter-spacing:.3px}header small{color:#c9cde0;max-width:none;margin:4px 0 0}
-header .apLogo{width:60px;height:60px;margin:0 auto 10px;border-radius:14px;background:#eef0f5;display:flex;align-items:center;justify-content:center}
-main{background:var(--panel);border-radius:12px;margin:-40px auto 0;position:relative;padding:18px;max-width:760px}
-@media(max-width:799px){main{margin-left:10px;margin-right:10px}}
-#apatsToolbar{position:absolute;top:10px;right:10px;padding:0 !important;gap:6px !important;z-index:6;display:flex}
-#apatsToolbar button,#apatsToolbar #logoutBtn{position:static;font-size:12px;padding:7px 11px;margin:0;border-radius:20px;background:#ffffff1f;color:#fff;border:0;width:auto}
-@media(max-width:699px){header{padding-top:58px}#apatsToolbar{left:8px;right:8px;justify-content:center !important;flex-wrap:nowrap !important}#apatsToolbar button,#apatsToolbar #logoutBtn{font-size:11px;padding:6px 9px;white-space:nowrap}}
-h2{color:#fff}
-.card,#kl li,#pl li{background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:none}
-#kl li,#pl li{padding:12px 14px;margin:8px 0}
-input,select{background:#0b0d11;color:var(--fg);border-color:#2c3140}
-input:focus,select:focus{outline-color:#7f88b5}
-input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;border-radius:8px;background:var(--ac);color:#fff;padding:8px 12px;margin-right:10px}
-button{background:#1c2029;color:#e6e8ef;border-color:#2f3442;border-radius:10px}
-button.p{background:var(--ac);border-color:var(--ac);color:#fff}
-.apBig{display:block;width:100%;padding:15px;border-radius:12px;font-size:15px;margin:14px 0;background:var(--ac);border-color:var(--ac);color:#fff}
-nav{background:var(--panel);border-top:1px solid var(--bd);box-shadow:none}
-nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 9px;font-size:11px;background:none;border:0;color:#8a90a3}
-nav button svg{width:22px;height:22px}
-nav button.on{color:#fff;background:#5a62853d;box-shadow:none}
-canvas,svg.pl{background:#0b0d11;border-color:var(--bd)}svg.pl{color:#4a5068}
-#st{background:#1a1e27;color:#d8dcf0;border-left:4px solid #7f88b5}
-.d1{color:var(--ok)}.d2{color:var(--warn)}.d3{color:var(--bad)}
-li span.d1,li span.d2,li span.d3,.apRc span{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700}
-li span.d1,.apRc span.d1,.dur.d1{background:#173a28;color:#6fe09d}li span.d2,.apRc span.d2,.dur.d2{background:#3b3014;color:#f5c260}li span.d3,.apRc span.d3,.dur.d3{background:#43211c;color:#ff8f7c}
-.dur{padding:12px 14px;border-radius:10px;font-size:16px}
-.box{background:#1d1a12;border-color:#4a3f20}
-li{border-bottom-color:var(--bd)}
-.apH2{color:#fff;font-size:21px;font-weight:800;margin:20px 0 10px}
-.apTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.apTile{border:1px solid var(--bd);border-radius:8px;padding:12px 14px;background:#0b0d11}.apTile small{display:block;color:#aab0c2;font-size:12px}.apTile b{font-size:24px;letter-spacing:.5px}
-.apTile.g{background:#16492e;border-color:#2b7a4b}.apTile.y{background:#3d3214;border-color:#6d5a22}.apTile.k{background:#45221d;border-color:#7a3a30}
-@media(max-width:599px){.apTiles{grid-template-columns:1fr 1fr}}
-.apStrip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
-.apRc{flex:0 0 46%;min-width:170px;border:1px solid var(--bd);border-radius:8px;padding:12px 14px;background:var(--card);scroll-snap-align:start}.apRc b{display:block;font-size:15px}.apRc small{display:block;color:var(--mut);margin:3px 0}
-.apSc{display:flex;justify-content:center;gap:34px;margin:16px 0 4px}.apSc button{background:none;border:0;color:#c8cbd8;font-size:13px;font-weight:600;padding:0;margin:0}.apSc span{display:flex;width:54px;height:54px;border-radius:50%;background:var(--ac);align-items:center;justify-content:center;margin:0 auto 6px}.apSc svg{width:26px;height:26px;color:#fff}
-@media(min-width:900px){
- nav{top:0;bottom:auto;justify-content:flex-end;padding:8px 20px;border-top:0;border-bottom:1px solid var(--bd)}
- nav button{flex:0 0 auto;flex-direction:row;font-size:14px;gap:8px;padding:9px 16px;max-width:none}
- body{padding-top:54px;padding-bottom:30px}
-}
-/* Giriş ekranı */
-#authGate{align-items:flex-start;background:linear-gradient(160deg,#1b2a24 0%,#22252f 45%,#2d2748 100%)}
-.authCard{margin:auto;background:var(--panel);border-color:var(--bd);color:var(--fg);box-shadow:0 20px 50px #0007}
-.authCard h2{color:#fff}.authCard h3{color:#fff}
-.authNotice{background:#1a1e27;color:var(--mut)}
-#authMsg{color:var(--bad)}
-.authCard div[style*="border-top"]{border-top-color:var(--bd) !important}
-/* Yönetim ve profil */
-#apatsAdminTools,#apatsProfile{background:var(--panel);border-color:var(--bd);color:var(--fg);margin:18px 10px}
-@media(min-width:920px){#apatsAdminTools,#apatsProfile{margin:18px auto}}
-#apatsAdminTools input,#apatsAdminTools select{background:#0b0d11;color:var(--fg);border-color:#2c3140}
-#apatsAdminTools h2,#apatsProfile h2,#apatsAdminTools h3{color:#fff}
-.apatsAction{background:var(--ac)}
-.apatsSecondary{background:#1c2029;color:#e6e8ef;border-color:#2f3442}
-.apatsUser,.apatsCopyPanel{border-color:var(--bd)}
-.apatsMuted,.apatsProfileRow span:first-child{color:var(--mut)}
-.apatsProfileRow{border-bottom-color:var(--bd)}.apatsEditBtn{color:#aab3e0}
-.requestItem{border-color:var(--bd)}
-</style>
-<script>
-/* APATS arayüz v2: ana sayfa panosu, ikonlu menü, başlıktaki hesap düğmeleri. Veri biçimi değişmez. */
-(function(){
- var Q=function(s){return document.querySelector(s)};
- var IC={h:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',
-  a:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
-  p:'<circle cx="9" cy="8" r="4"/><path d="M1 21c0-4 4-6 8-6s8 2 8 6M17 4a4 4 0 010 8M23 21c0-3-2-5-5-5.5"/>',
-  k:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-  s:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
- var svg=function(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>'};
- // Başlık
- var h=Q("header");
- h.insertAdjacentHTML("afterbegin",'<div class="apLogo"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#5a6285" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#5a6285"/></svg></div>');
- h.querySelector("h1").textContent="APATS Atış Analiz";
- // Ana sayfa bölümü
- var s=document.createElement("section");s.id="v-h";s.hidden=true;Q("main").insertBefore(s,Q("main").firstChild);
- // Menü
- var nav=Q("nav"),nb=document.createElement("button");nb.dataset.v="h";nb.textContent="Ana Sayfa";nav.insertBefore(nb,nav.firstChild);
- nav.querySelectorAll("button").forEach(function(b){b.insertAdjacentHTML("afterbegin",svg(b.dataset.v))});
- function E2(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
- function rh(){
-  var R=db.recs||[],n=R.length,c=function(d){return R.filter(function(r){return r.d===d}).length};
-  var son=R.slice().sort(function(a,b){return b.t-a.t}).slice(0,6).map(function(r){var p=db.people.find(function(x){return x.id===r.pid});
-   return '<div class="apRc"><b>'+E2(p?p.ad:"?")+'</b><small>'+new Date(r.t).toLocaleDateString("tr-TR")+' · yayılım '+Number(r.sp).toFixed(1)+' cm</small><span class="d'+r.d+'">'+E2(String(DN[r.d]).split(":").slice(1).join(":").trim())+'</span></div>'}).join("");
-  s.innerHTML='<div class="apTiles"><div class="apTile"><small>Toplam analiz</small><b>'+n+'</b></div><div class="apTile g"><small>Başarılı</small><b>'+(n?"%"+Math.round(100*c(1)/n):"–")+'</b></div><div class="apTile y"><small>Sıfırlama gerekli</small><b>'+c(2)+'</b></div><div class="apTile k"><small>Dağınık atış</small><b>'+c(3)+'</b></div></div>'+
-   '<button class="apBig" data-go="a">Yeni Analiz Başlat</button><div class="apH2">Son Kayıtlar</div>'+
-   (son?'<div class="apStrip">'+son+'</div><button class="apBig" data-go="k">Tüm Kayıtları Gör</button>':'<p class="mut">Henüz kayıt yok. İlk analizi yapıp kaydettiğinizde burada görünür.</p>')+
-   '<div class="apSc"><button data-go="p"><span>'+svg("p")+'</span>Personel</button><button data-go="s"><span>'+svg("s")+'</span>Ayarlar</button></div>';
- }
- s.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(b)go(b.dataset.go)});
- window.go=function(v){
-  document.querySelectorAll("main>section").forEach(function(x){x.hidden=x.id!=="v-"+v});
-  nav.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});
-  if(v==="h")rh();else({a:ra,p:rp,k:rk,s:rs})[v]();
-  window.scrollTo(0,0)};
- nav.querySelectorAll("button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});
- // Profil / yönetim / çıkış düğmelerini başlığa taşı; girişte ana sayfayı aç.
- new MutationObserver(function(){var t=document.getElementById("apatsToolbar"),lo=document.getElementById("logoutBtn");
-  if(t&&t.parentNode!==h){h.appendChild(t);go("h")}
-  if(t&&lo&&lo.parentNode!==t)t.appendChild(lo)}).observe(document.body,{childList:true});
- // Çıkış yapınca giriş ekranı en üstten başlasın.
- var g=document.getElementById("authGate");
- if(g)new MutationObserver(function(){if(!g.hidden)g.scrollTop=0}).observe(g,{attributes:true,attributeFilter:["hidden"]});
- go("h");
-})();
-</script>
 <style>
 #authGate{align-items:flex-start;padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .authCard{margin:auto}
