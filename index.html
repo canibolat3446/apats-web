@@ -202,6 +202,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-s
 </section>
 <section id="v-k" hidden>
 <label>Personel</label><select id="kf"></select>
+<div id="kc"></div>
 <ul id="kl"></ul>
 </section>
 <section id="v-s" hidden>
@@ -240,9 +241,35 @@ if(t){const p=db.people.find(x=>x.id===t);p.off=!p.off;save();rp()}
 if(h){go("k");$("#kf").value=h;rk(h)}};
 function rk(sel){const f=$("#kf"),cur=sel||f.value;f.innerHTML=opts(true);f.value=cur||"";
 const L=db.recs.filter(r=>!f.value||r.pid===f.value).slice().reverse();
-$("#kl").innerHTML=L.length?L.map(r=>{const p=db.people.find(x=>x.id===r.pid);return `<li><div><b>${E(p?p.ad:"?")}</b><span>${new Date(r.t).toLocaleString("tr-TR")} / yayılım ${r.sp.toFixed(1)} cm / eşik sürüm ${r.ver}</span><span class="d${r.d}">${DN[r.d]}${r.dup?" (1 atış çift sayıldı)":""}</span></div><button data-x="${r.id}">Sil</button></li>`}).join(""):'<p class="mut">Kayıt yok. Analiz sonucunu kaydedince burada görünür.</p>'}
+$("#kl").innerHTML=L.length?L.map(r=>{const p=db.people.find(x=>x.id===r.pid);return `<li><div><b>${E(p?p.ad:"?")}</b><span>${new Date(r.t).toLocaleString("tr-TR")} / yayılım ${r.sp.toFixed(1)} cm / eşik sürüm ${r.ver}</span><span class="d${r.d}">${DN[r.d]}${r.dup?" (1 atış çift sayıldı)":""}</span></div><button data-x="${r.id}">Sil</button></li>`}).join(""):'<p class="mut">Kayıt yok. Analiz sonucunu kaydedince burada görünür.</p>';$("#kc").innerHTML=koc(f.value)}
 $("#kf").onchange=()=>rk();
 $("#kl").onclick=e=>{const x=e.target.dataset.x;if(x&&confirm("Bu kayıt silinsin mi?")){db.recs=db.recs.filter(r=>r.id!==x);save();rk()}};
+/* Kişisel gelişim koçu: cihaz üzerinde, internetsiz çalışan kayıt analizi */
+function koc(pid){if(!pid)return"";const C=db.cfg,R=db.recs.filter(r=>r.pid===pid).sort((a,b)=>a.t-b.t),n=R.length;
+const hd='<div class="card koc"><h3>Gelişim koçu</h3>';
+if(n<3)return hd+'<p class="mut">Koçun eğilim çıkarabilmesi için bu personelin en az 3 kaydı olmalı (şu an '+n+'). Kayıt arttıkça yorum güçlenir.</p></div>';
+const av=a=>a.reduce((x,y)=>x+y,0)/(a.length||1),pc=a=>Math.round(100*a.filter(r=>r.d!==3).length/(a.length||1));
+const k=Math.min(5,Math.floor(n/2)),son=R.slice(-k),onc=R.slice(0,n-k),O=[],A=[];
+const sp=R.map(r=>r.sp),ms=av(sp),sd=Math.sqrt(av(sp.map(v=>(v-ms)*(v-ms)))),s1=av(onc.map(r=>r.sp)),s2=av(son.map(r=>r.sp)),p1=pc(onc),p2=pc(son);
+const ch=s1>0?(s2-s1)/s1:0;
+if(ch<=-0.15)O.push(`<b>Gelişiyor:</b> son ${k} kayıtta ortalama yayılım ${s2.toFixed(1)} cm; önceki kayıtlarda ${s1.toFixed(1)} cm idi (%${Math.round(-ch*100)} daha toplu).`);
+else if(ch>=0.15)O.push(`<b>Geriliyor:</b> son ${k} kayıtta ortalama yayılım ${s2.toFixed(1)} cm; önceki kayıtlarda ${s1.toFixed(1)} cm idi (%${Math.round(ch*100)} daha dağınık). Yorgunluk, ara verme veya temel tekrarın ihmali olabilir.`);
+else O.push(`<b>Durağan:</b> yayılım son kayıtlarda belirgin değişmedi (ortalama ${s2.toFixed(1)} cm).`);
+O.push(`Başarı oranı: önceki kayıtlarda %${p1}, son ${k} kayıtta %${p2} (sınır ${C.spread} cm).`);
+if(ms>0&&sd/ms>0.45){O.push(`<b>Tutarsızlık:</b> yayılım seriden seriye çok değişiyor (${Math.min(...sp).toFixed(1)}–${Math.max(...sp).toFixed(1)} cm). Temel pozisyon her seride aynı kurulmuyor olabilir.`);A.push("r","k")}
+const bx=R.map(r=>r.cx),by=R.map(r=>r.cy-C.h/2),mx=av(bx),my=av(by),sx=bx.filter(v=>Math.sign(v)===Math.sign(mx)&&Math.abs(v)>0.5).length/n,sy=by.filter(v=>Math.sign(v)===Math.sign(my)&&Math.abs(v)>0.5).length/n;
+const yon=[];if(Math.abs(mx)>=1&&sx>=0.7)yon.push(mx<0?"sola":"sağa");if(Math.abs(my)>=1&&sy>=0.7)yon.push(my<0?"aşağı":"yukarı");
+if(yon.length){const z=R.filter(r=>r.d===2).length/n;O.push(`<b>Sürekli kayma:</b> grup merkezi kayıtların çoğunda ${yon.join("-")} doğru (ortalama ${Math.abs(mx).toFixed(1)} cm yatay, ${Math.abs(my).toFixed(1)} cm dikey). `+(z>=0.5?"Gruplar toplu olduğu için önce silahın sıfırlaması kontrol edilmeli.":(mx<0&&my<0?"Sağ elini kullanan atıcıda bu çoğunlukla tetiği çekiştirme ve ateşi beklerken kasılmadır.":"Atıcıya özgü bir alışkanlık olabilir; nişan hizası ve kaynak kontrol edilmeli.")));if(z<0.5)A.push(mx<0&&my<0?"t":"g")}
+const F={},H={};let m=0;R.forEach(r=>{if(r.f){m++;r.f.forEach(x=>F[x]=(F[x]||0)+1)}(r.h||[]).forEach(x=>H[x]=(H[x]||0)+1)});
+Object.keys(F).filter(x=>F[x]>=2&&F[x]>=0.4*m).sort((a,b)=>F[b]-F[a]).forEach(x=>A.push(x));
+const th=Object.keys(H).filter(x=>H[x]>=2&&HT[x]).sort((a,b)=>H[b]-H[a]);
+if(th.length)O.push("<b>Tekrar eden hata desenleri:</b> "+th.map(x=>`${HT[x].a} (${H[x]} kayıtta)`).join("; ")+".");
+const U=[...new Set(A)].filter(x=>FK[x]).slice(0,3);
+const pts=sp.slice(-12),mxs=Math.max(C.spread*1.3,...pts),W=100,Hh=30,X=i=>pts.length<2?W/2:i*W/(pts.length-1),Y=v=>Hh-v/mxs*Hh;
+const sv=`<svg viewBox="-2 -2 ${W+4} ${Hh+4}" class="kg" preserveAspectRatio="none" aria-label="Yayılım eğilimi"><line x1="0" x2="${W}" y1="${Y(C.spread)}" y2="${Y(C.spread)}" stroke="currentColor" stroke-dasharray="2 2" opacity=".5" stroke-width=".6"/><polyline fill="none" stroke="#4fa3ff" stroke-width="1.2" points="${pts.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>${pts.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="1.4" fill="${v<=C.spread?"#6fe09d":"#ff8f7f"}"/>`).join("")}</svg><p class="mut">Son ${pts.length} kaydın yayılımı (kesikli çizgi: ${C.spread} cm sınırı).</p>`;
+const plan=U.length?"<p><b>Önerilen çalışma (öncelik sırasıyla):</b></p>"+U.map((x,i)=>`<p>${i+1}. <b>${FK[x][0]}:</b> ${FK[x][1]}.</p>`).join(""):(p2>=80?'<p><b>Öneri:</b> belirgin bir zayıf yön görünmüyor; mevcut çalışma düzeni sürdürülmeli.</p>':'<p><b>Öneri:</b> belirgin tek bir neden görünmüyor; duruş, nefes ve tetik temelleri birlikte tekrar edilmeli.</p>');
+const g=n>=10?"yüksek":n>=5?"orta":"düşük";
+return hd+sv+O.map(x=>`<p>${x}</p>`).join("")+plan+`<p class="mut">${n} kayda dayanır, güven: ${g}. Analiz tamamen bu cihazda yapılır, internet gerekmez. Öneriler yardımcıdır; son karar eğitmene aittir.</p></div>`}
 function rs(){$("#s1").value=db.cfg.spread;$("#s2").value=db.cfg.w;$("#s3").value=db.cfg.h}
 $("#sv").onclick=()=>{const a=+$("#s1").value,b=+$("#s2").value,c=+$("#s3").value;
 if(!(a>0&&b>0&&c>0)){$("#sm").textContent="Tüm değerler sıfırdan büyük olmalı.";return}
@@ -335,7 +362,7 @@ const ok=sp<=C.spread,ic=Math.abs(cx)<=C.w/2&&cy>=0&&cy<=C.h,dd=ok?(ic?1:2):3;
 const dx=cx,dy=cy-C.h/2,ct=v=>(Math.abs(v)/0.75).toFixed(1);
 const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),hx=Math.max(...xs)-Math.min(...xs),hy=Math.max(...ys)-Math.min(...ys);
 const nd=nedenler(P,hx,hy,dd,C),ht=hatalar(P,hx,hy,dd,C,dx,dy,d||autoSh);let fix="";if(dd===2){const a=[];if(Math.abs(dy)>.05)a.push((dy<0?"Arpacık aşağı":"Arpacık yukarı")+": "+ct(dy)+" çıt");if(Math.abs(dx)>.05)a.push((dx<0?"Gez sağa":"Gez sola")+": "+ct(dx)+" çıt");fix=a.join(", ")}
-last={d:dd,sp,cx,cy,dup:d,ver:C.ver,P};
+last={d:dd,sp,cx,cy,dup:d,ver:C.ver,P,hx,hy,f:nd.f||[],h:ht};
 const pl=`<svg class="pl" viewBox="-8 -9 16 12"><rect x="${-C.w/2}" y="${-C.h}" width="${C.w}" height="${C.h}" fill="currentColor" opacity=".85"/><circle cx="0" cy="0" r=".5" fill="none" stroke="#9aa" stroke-width=".1"/>${P.map(p=>`<circle cx="${p[0]}" cy="${-p[1]}" r=".25" fill="#e53935"/>`).join("")}<path d="M${cx-.5} ${-cy}h1M${cx} ${-cy-.5}v1" stroke="#1976d2" stroke-width=".12"/></svg>`;
 $("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (nişan noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup yayılımı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread})</dd><dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd><dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
 $("#sy").onclick=()=>{$("#sq").hidden=true;$("#sf").hidden=false};
@@ -345,7 +372,7 @@ $("#fk").onclick=()=>{const ad=$("#fa").value.trim(),ru=$("#fr").value.trim(),si
 if(!si){m.textContent="Sicil zorunludur.";return}
 let p=db.people.find(x=>x.sicil===si);
 if(!p){if(!ad||!ru){m.textContent="Yeni personel için ad soyad ve rütbe de gerekli.";return}p={id:uid(),ad,rutbe:ru,sicil:si,off:false};db.people.push(p)}
-db.recs.push({id:uid(),t:Date.now(),pid:p.id,d:last.d,sp:last.sp,cx:last.cx,cy:last.cy,dup:last.dup,ver:last.ver});
+db.recs.push({id:uid(),t:Date.now(),pid:p.id,d:last.d,sp:last.sp,cx:last.cx,cy:last.cy,dup:last.dup,ver:last.ver,hx:last.hx,hy:last.hy,f:last.f,h:last.h,P:last.P.map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)])});
 if(!save()){m.textContent="Kayıt yapılamadı.";return}
 const nm=p.ad;clearPhoto();msg("Kaydedildi: "+nm+". Fotoğraf cihazda saklanmadı.")}}
 ra();
@@ -682,6 +709,7 @@ nav button.on{color:#fff;background:#5a62853d;box-shadow:none}
 canvas,svg.pl{background:#0b0d11;border-color:var(--bd)}svg.pl{color:#4a5068}
 #st{background:#1a1e27;color:#d8dcf0;border-left:4px solid #7f88b5}
 .d1{color:var(--ok)}.d2{color:var(--warn)}.d3{color:var(--bad)}
+.koc h3{margin:0 0 8px}.koc .kg{width:100%;height:70px;display:block}.koc p{margin:6px 0}
 li span.d1,li span.d2,li span.d3,.apRc span{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700}
 li span.d1,.apRc span.d1,.dur.d1{background:#173a28;color:#6fe09d}li span.d2,.apRc span.d2,.dur.d2{background:#3b3014;color:#f5c260}li span.d3,.apRc span.d3,.dur.d3{background:#43211c;color:#ff8f7c}
 .dur{padding:12px 14px;border-radius:10px;font-size:16px}
