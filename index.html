@@ -296,6 +296,7 @@ ra();
  <div class="authCard">
   <h2 id="authTitle">APATS</h2>
   <p id="authSubtitle">Çevrimdışı personel ve kayıt yönetimi</p>
+  <div id="authMsg" role="status" aria-live="polite"></div>
   <div id="firstAdmin">
    <h3>İlk yönetici hesabını oluştur</h3>
    <label>Yönetici kullanıcı adı</label><input id="setupUser" autocomplete="username" placeholder="Kullanıcı adı">
@@ -332,7 +333,6 @@ ra();
    <p id="apatsBackupMsg" class="mut" role="status"></p>
   </div>
   <div class="authNotice">Bu, mevcut HTML sistemini bozmadan akışı denemek için hazırlanmış çevrimdışı arayüz prototipidir. Üretim sürümünde hesaplar Android Keystore ve güvenli yerel veritabanıyla korunmalıdır. Bu prototipteki tarayıcı depolaması tek başına kurumsal güvenlik sağlamaz.</div>
-  <div id="authMsg" role="status"></div>
  </div>
 </div>
 <button id="logoutBtn" hidden>Oturumu kapat</button>
@@ -583,7 +583,8 @@ Geçici Şifre: ${tempPass}
 </section>
 
 <style>
-#authGate{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+#authGate{align-items:flex-start;padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+.authCard{margin:auto}
 #apatsToolbar #logoutBtn{position:static;margin:0;padding:9px 12px}
 input[type=file]{font-size:14px}
 </style>
@@ -597,6 +598,10 @@ document.addEventListener("DOMContentLoaded",function(){
   // Telefonda "Oturumu kapat" diğer düğmelerin üstüne binmesin: üst araç çubuğuna taşı.
   new MutationObserver(function(){var bar=$("apatsToolbar"),lo=$("logoutBtn");
     if(bar&&lo&&lo.parentNode!==bar)bar.appendChild(lo);}).observe(document.body,{childList:true});
+  // Uyarı mesajı değişince ekranda görünür olsun (telefonda form uzun).
+  ["authMsg","apAdminMessage","apatsBackupMsg"].forEach(function(id){var el=$(id);if(!el)return;
+    new MutationObserver(function(){if(el.textContent.trim())try{el.scrollIntoView({block:"center",behavior:"smooth"})}catch(e){}})
+      .observe(el,{childList:true,characterData:true,subtree:true});});
   var exp=$("apatsExportBackup");
   if(exp)exp.onclick=async function(){
     var msg=$("apatsBackupMsg");
