@@ -87,7 +87,7 @@
 /* APATS web: kayıtlar cihazdaki localStorage'da tutulur ve her değişiklikte
    cihazdaki IndexedDB'ye ikinci kopya olarak yazılır. Hiçbir veri internete gönderilmez. */
 (function(){
-  var KEYS=["apats_auth_prototype_v1","atis_v1"];
+  var KEYS=["apats_auth_prototype_v1","atis_v1","apats_talimname_v1"];
   var DB="apats-web",ST="kv";
   function open(cb){
     try{var r=indexedDB.open(DB,1);
@@ -205,6 +205,10 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-s
 <div id="kc"></div>
 <ul id="kl"></ul>
 </section>
+<section id="v-t" hidden>
+<div class="card"><h3 style="margin:0 0 6px">Talimname</h3><p class="mut" id="ti"></p><label>Talimname PDF dosyası</label><input type="file" id="tf" accept="application/pdf,.pdf"><p id="tm" class="mut" role="status"></p><button id="tx" hidden>Talimnameyi kaldır</button></div>
+<div class="card"><label>Talimnamede ara</label><input id="ts" placeholder="ör. tetik, nefes, sıfırlama"><div id="tr"></div></div>
+</section>
 <section id="v-s" hidden>
 <div class="card"><label>Grup yayılımı sınırı, en uzak iki atış arası (cm)</label><input id="s1" type="number" step="0.1">
 <label>Siyah bölge genişliği (cm)</label><input id="s2" type="number" step="0.1">
@@ -213,7 +217,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-s
 <p class="mut">Bu değerler örnektir; yetkili makamın belirlediği eşiklerle değiştirin. Her analiz kendi eşik sürümüyle saklanır. Veriler yalnızca bu cihazın tarayıcısında tutulur.</p></div>
 </section>
 </main>
-<nav><button data-v="a" class="on">Analiz</button><button data-v="p">Personel</button><button data-v="k">Kayıtlar</button><button data-v="s">Ayarlar</button></nav>
+<nav><button data-v="a" class="on">Analiz</button><button data-v="p">Personel</button><button data-v="k">Kayıtlar</button><button data-v="t">Talimname</button><button data-v="s">Ayarlar</button></nav>
 <script>
 const $=s=>document.querySelector(s);
 const E=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -225,7 +229,7 @@ const DN={1:"DURUM 1: Başarılı",2:"DURUM 2: Başarılı / Sıfırlama gerekli
 let img=null,pts=[],dup=false,last=null,blk=null,autoSh=false;
 const cv=$("#cv");
 const STEP=["Kalibrasyon 1/3 (mavi): nişan noktasına, gri daire merkezine dokunun","Kalibrasyon 2/3 (mavi): siyah bölgenin sol üst köşesine dokunun","Kalibrasyon 3/3 (mavi): siyah bölgenin sağ üst köşesine dokunun","Şimdi atış 1/3 (kırmızı, ateş sırasına göre): mermi girişine dokunun","Atış 2/3 (kırmızı): mermi girişine dokunun","Atış 3/3 (kırmızı): mermi girişine dokunun","Altı nokta işaretlendi. Analiz edin."];
-function go(v){document.querySelectorAll("section").forEach(s=>s.hidden=s.id!=="v-"+v);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));({a:ra,p:rp,k:rk,s:rs})[v]();window.scrollTo(0,0)}
+function go(v){document.querySelectorAll("section").forEach(s=>s.hidden=s.id!=="v-"+v);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));({a:ra,p:rp,k:rk,t:rt,s:rs})[v]();window.scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
 const msg=t=>{$("#msg").textContent=t};
 function opts(all){const a=db.people.filter(p=>all||!p.off);return (all?'<option value="">Tümü</option>':'<option value="">Personel seçin</option>')+a.map(p=>`<option value="${p.id}">${E(p.ad)} (${E(p.sicil)})</option>`).join("")}
@@ -243,9 +247,10 @@ function rk(sel){const f=$("#kf"),cur=sel||f.value;f.innerHTML=opts(true);f.valu
 const L=db.recs.filter(r=>!f.value||r.pid===f.value).slice().reverse();
 $("#kl").innerHTML=L.length?L.map(r=>{const p=db.people.find(x=>x.id===r.pid);return `<li><div><b>${E(p?p.ad:"?")}</b><span>${new Date(r.t).toLocaleString("tr-TR")} / yayılım ${r.sp.toFixed(1)} cm / eşik sürüm ${r.ver}</span><span class="d${r.d}">${DN[r.d]}${r.dup?" (1 atış çift sayıldı)":""}</span></div><button data-x="${r.id}">Sil</button></li>`}).join(""):'<p class="mut">Kayıt yok. Analiz sonucunu kaydedince burada görünür.</p>';$("#kc").innerHTML=koc(f.value)}
 $("#kf").onchange=()=>rk();
+$("#kc").onclick=e=>{const k=e.target.dataset.kc;if(k)rk(k)};
 $("#kl").onclick=e=>{const x=e.target.dataset.x;if(x&&confirm("Bu kayıt silinsin mi?")){db.recs=db.recs.filter(r=>r.id!==x);save();rk()}};
 /* Kişisel gelişim koçu: cihaz üzerinde, internetsiz çalışan kayıt analizi */
-function koc(pid){if(!pid)return"";const C=db.cfg,R=db.recs.filter(r=>r.pid===pid).sort((a,b)=>a.t-b.t),n=R.length;
+function koc(pid){if(!pid){const c={};db.recs.forEach(r=>c[r.pid]=(c[r.pid]||0)+1);const L=db.people.filter(p=>c[p.id]);return '<div class="card koc"><h3>Gelişim koçu</h3>'+(L.length?'<p>Yapay zekâ yorumunu görmek için bir personel seçin:</p><p>'+L.map(p=>`<button data-kc="${p.id}">${E(p.ad)} (${c[p.id]} kayıt)</button>`).join(" ")+'</p><p class="mut">Yorum için en az 3 kayıt gerekir. İnternet gerekmez.</p>':'<p class="mut">Henüz kayıt yok. Analiz sonuçlarını bir personel adına kaydettikçe koç burada gelişimi yorumlar (en az 3 kayıt).</p>')+'</div>'}const C=db.cfg,R=db.recs.filter(r=>r.pid===pid).sort((a,b)=>a.t-b.t),n=R.length;
 const hd='<div class="card koc"><h3>Gelişim koçu</h3>';
 if(n<3)return hd+'<p class="mut">Koçun eğilim çıkarabilmesi için bu personelin en az 3 kaydı olmalı (şu an '+n+'). Kayıt arttıkça yorum güçlenir.</p></div>';
 const av=a=>a.reduce((x,y)=>x+y,0)/(a.length||1),pc=a=>Math.round(100*a.filter(r=>r.d!==3).length/(a.length||1));
@@ -269,7 +274,30 @@ const pts=sp.slice(-12),mxs=Math.max(C.spread*1.3,...pts),W=100,Hh=30,X=i=>pts.l
 const sv=`<svg viewBox="-2 -2 ${W+4} ${Hh+4}" class="kg" preserveAspectRatio="none" aria-label="Yayılım eğilimi"><line x1="0" x2="${W}" y1="${Y(C.spread)}" y2="${Y(C.spread)}" stroke="currentColor" stroke-dasharray="2 2" opacity=".5" stroke-width=".6"/><polyline fill="none" stroke="#4fa3ff" stroke-width="1.2" points="${pts.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>${pts.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="1.4" fill="${v<=C.spread?"#6fe09d":"#ff8f7f"}"/>`).join("")}</svg><p class="mut">Son ${pts.length} kaydın yayılımı (kesikli çizgi: ${C.spread} cm sınırı).</p>`;
 const plan=U.length?"<p><b>Önerilen çalışma (öncelik sırasıyla):</b></p>"+U.map((x,i)=>`<p>${i+1}. <b>${FK[x][0]}:</b> ${FK[x][1]}.</p>`).join(""):(p2>=80?'<p><b>Öneri:</b> belirgin bir zayıf yön görünmüyor; mevcut çalışma düzeni sürdürülmeli.</p>':'<p><b>Öneri:</b> belirgin tek bir neden görünmüyor; duruş, nefes ve tetik temelleri birlikte tekrar edilmeli.</p>');
 const g=n>=10?"yüksek":n>=5?"orta":"düşük";
-return hd+sv+O.map(x=>`<p>${x}</p>`).join("")+plan+`<p class="mut">${n} kayda dayanır, güven: ${g}. Analiz tamamen bu cihazda yapılır, internet gerekmez. Öneriler yardımcıdır; son karar eğitmene aittir.</p></div>`}
+return hd+sv+O.map(x=>`<p>${x}</p>`).join("")+plan+talHTML(U.length?U.concat(th):th)+`<p class="mut">${n} kayda dayanır, güven: ${g}. Analiz tamamen bu cihazda yapılır, internet gerekmez. Öneriler yardımcıdır; son karar eğitmene aittir.</p></div>`}
+/* Talimname: telefonda PDF'ten okunan metin; çevrimdışı arama ve koça/analize kaynak gösterme */
+const TK="apats_talimname_v1";let TAL=null;try{TAL=JSON.parse(localStorage.getItem(TK)||"null")}catch(e){}
+const tn=s=>String(s).toLocaleLowerCase("tr-TR");
+const TW={n:["nefes"],t:["tetik"],k:["kaynak","yanak"],o:["dipçik","omuz"],s:["sol el","sol kol","el kundağı"],g:["kabza","kavra"],d:["sağ kol","dirsek"],r:["duruş","vücut","denge"],z:["sıfırlama","sıfır","gez","arpacık","çıt"],a:["dağınık","grup"],b:["tetik","çekiştir"],c:["nişan","hizala","gez","arpacık"],e:["yorgun","titre","kas"]};
+function parca(t){const a=t.replace(/[ \t]+/g," ").split(/\n\s*\n|\n(?=\s*(?:\d{1,3}[\.\)]|[a-zçğıöşü][\.\)]|[-•])\s)/i).map(x=>x.replace(/\s*\n\s*/g," ").trim()).filter(Boolean),R=[];let b="";
+for(const x of a){b=b?b+" "+x:x;if(b.length>=160){while(b.length>900){let i=b.lastIndexOf(". ",900);if(i<300)i=900;R.push(b.slice(0,i+1).trim());b=b.slice(i+1).trim()}R.push(b);b=""}}
+if(b.length>=40||(b&&!R.length))R.push(b);else if(b&&R.length)R[R.length-1]+=" "+b;return R}
+function talBul(W,max){if(!TAL||!TAL.P)return[];const w=W.map(tn);return TAL.P.map(([p,x])=>{const l=tn(x);let s=0,f=0;w.forEach(k=>{const c=l.split(k).length-1;if(c){s+=Math.min(c,3);f++}});return{p,x,s:s+f*2}}).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,max)}
+function talHTML(keys){if(!TAL||!TAL.P||!keys||!keys.length)return"";const seen=new Set(),O=[];
+keys.forEach(k=>{if(!TW[k])return;talBul(TW[k],2).forEach(o=>{const id=o.p+o.x.slice(0,40);if(seen.has(id)||O.length>=3)return;seen.add(id);O.push(o)})});
+if(!O.length)return"";return '<div class="tal"><p><b>Talimnameye göre:</b></p>'+O.map(o=>`<p class="tq">“${E(o.x.length>420?o.x.slice(0,420)+"…":o.x)}” <span class="mut">(s. ${o.p})</span></p>`).join("")+'<p class="mut">Talimnameden bu cihazda otomatik seçilen bölümlerdir; ilgili maddeyi asıl metinden doğrulayın.</p></div>'}
+function rt(){$("#ti").innerHTML=TAL?`Yüklü: <b>${E(TAL.ad)}</b> (${TAL.n} sayfa, ${TAL.P.length} bölüm, ${new Date(TAL.t).toLocaleDateString("tr-TR")}). Koç ve analiz sonuçları ilgili bölümleri gösterir.`:"Henüz talimname yüklenmedi. PDF seçtiğinizde metni bu cihazda okunur ve saklanır; internet gerekmez.";$("#tx").hidden=!TAL;tara()}
+function tara(){const q=$("#ts").value.trim(),o=$("#tr");if(!TAL){o.innerHTML="";return}if(q.length<2){o.innerHTML='<p class="mut">En az 2 harf yazın.</p>';return}
+const L=talBul(q.split(/\s+/).filter(x=>x.length>1),10);o.innerHTML=L.length?L.map(r=>`<p class="tq">${E(r.x.length>600?r.x.slice(0,600)+"…":r.x)} <span class="mut">(s. ${r.p})</span></p>`).join(""):'<p class="mut">Sonuç bulunamadı.</p>'}
+$("#ts").oninput=tara;
+$("#tx").onclick=()=>{if(!confirm("Yüklü talimname bu cihazdan kaldırılsın mı?"))return;localStorage.removeItem(TK);TAL=null;$("#tm").textContent="Talimname kaldırıldı.";rt()};
+$("#tf").onchange=async e=>{const f=e.target.files[0];if(!f)return;const m=$("#tm");m.textContent="PDF okunuyor…";
+try{const L=await import(new URL("lib/pdf.min.js",location.href).href);L.GlobalWorkerOptions.workerSrc=new URL("lib/pdf.worker.min.js",location.href).href;
+const doc=await L.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,P=[];
+for(let i=1;i<=doc.numPages;i++){const c=await(await doc.getPage(i)).getTextContent();let t="";c.items.forEach(it=>{t+=(it.str||"")+(it.hasEOL?"\n":" ")});parca(t).forEach(x=>P.push([i,x]));m.textContent=`PDF okunuyor… ${i}/${doc.numPages}`}
+if(!P.length){m.textContent="PDF'te okunabilir metin bulunamadı. Taranmış (fotoğraf) bir PDF olabilir; bu tür PDF'ler cihazda okunamaz.";return}
+const v={ad:f.name,t:Date.now(),n:doc.numPages,P};try{localStorage.setItem(TK,JSON.stringify(v))}catch(x){m.textContent="Talimname çok büyük, cihaza kaydedilemedi.";return}
+TAL=v;m.textContent=`Yüklendi: ${doc.numPages} sayfa, ${P.length} bölüm.`;rt()}catch(x){m.textContent="PDF okunamadı. Ayrıntı: "+(x&&x.message||x)}finally{e.target.value=""}};
 function rs(){$("#s1").value=db.cfg.spread;$("#s2").value=db.cfg.w;$("#s3").value=db.cfg.h}
 $("#sv").onclick=()=>{const a=+$("#s1").value,b=+$("#s2").value,c=+$("#s3").value;
 if(!(a>0&&b>0&&c>0)){$("#sm").textContent="Tüm değerler sıfırdan büyük olmalı.";return}
@@ -364,7 +392,7 @@ const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),hx=Math.max(...xs)-Math.min(...xs),hy=
 const nd=nedenler(P,hx,hy,dd,C),ht=hatalar(P,hx,hy,dd,C,dx,dy,d||autoSh);let fix="";if(dd===2){const a=[];if(Math.abs(dy)>.05)a.push((dy<0?"Arpacık aşağı":"Arpacık yukarı")+": "+ct(dy)+" çıt");if(Math.abs(dx)>.05)a.push((dx<0?"Gez sağa":"Gez sola")+": "+ct(dx)+" çıt");fix=a.join(", ")}
 last={d:dd,sp,cx,cy,dup:d,ver:C.ver,P,hx,hy,f:nd.f||[],h:ht};
 const pl=`<svg class="pl" viewBox="-8 -9 16 12"><rect x="${-C.w/2}" y="${-C.h}" width="${C.w}" height="${C.h}" fill="currentColor" opacity=".85"/><circle cx="0" cy="0" r=".5" fill="none" stroke="#9aa" stroke-width=".1"/>${P.map(p=>`<circle cx="${p[0]}" cy="${-p[1]}" r=".25" fill="#e53935"/>`).join("")}<path d="M${cx-.5} ${-cy}h1M${cx} ${-cy-.5}v1" stroke="#1976d2" stroke-width=".12"/></svg>`;
-$("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (nişan noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup yayılımı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread})</dd><dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd><dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
+$("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (nişan noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup yayılımı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread})</dd><dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd><dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}${talHTML(dd===2?["z"].concat(ht):(nd.f||[]).concat(ht))}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
 $("#sy").onclick=()=>{$("#sq").hidden=true;$("#sf").hidden=false};
 $("#fc").onclick=()=>{$("#sf").hidden=true;$("#sq").hidden=false};
 $("#sn").onclick=()=>{clearPhoto();msg("Kayıt yapılmadı. Fotoğraf silindi.")};
@@ -709,6 +737,7 @@ nav button.on{color:#fff;background:#5a62853d;box-shadow:none}
 canvas,svg.pl{background:#0b0d11;border-color:var(--bd)}svg.pl{color:#4a5068}
 #st{background:#1a1e27;color:#d8dcf0;border-left:4px solid #7f88b5}
 .d1{color:var(--ok)}.d2{color:var(--warn)}.d3{color:var(--bad)}
+.tal{margin-top:8px;border-top:1px solid var(--bd);padding-top:6px}.tq{font-size:13.5px;border-left:3px solid #4fa3ff;padding-left:9px}#tr .tq{margin:10px 0}
 .koc h3{margin:0 0 8px}.koc .kg{width:100%;height:70px;display:block}.koc p{margin:6px 0}
 li span.d1,li span.d2,li span.d3,.apRc span{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700}
 li span.d1,.apRc span.d1,.dur.d1{background:#173a28;color:#6fe09d}li span.d2,.apRc span.d2,.dur.d2{background:#3b3014;color:#f5c260}li span.d3,.apRc span.d3,.dur.d3{background:#43211c;color:#ff8f7c}
@@ -755,6 +784,7 @@ li{border-bottom-color:var(--bd)}
   a:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
   p:'<circle cx="9" cy="8" r="4"/><path d="M1 21c0-4 4-6 8-6s8 2 8 6M17 4a4 4 0 010 8M23 21c0-3-2-5-5-5.5"/>',
   k:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  t:'<path d="M4 4.5A2.5 2.5 0 016.5 2H20v17H6.5A2.5 2.5 0 004 21.5z"/><path d="M4 21.5A2.5 2.5 0 016.5 19H20v3H6.5"/><path d="M9 7h7M9 11h5"/>',
   s:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
  var svg=function(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>'};
  // Başlık
@@ -780,7 +810,7 @@ li{border-bottom-color:var(--bd)}
  window.go=function(v){
   document.querySelectorAll("main>section").forEach(function(x){x.hidden=x.id!=="v-"+v});
   nav.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});
-  if(v==="h")rh();else({a:ra,p:rp,k:rk,s:rs})[v]();
+  if(v==="h")rh();else({a:ra,p:rp,k:rk,t:rt,s:rs})[v]();
   window.scrollTo(0,0)};
  nav.querySelectorAll("button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});
  // Profil / yönetim / çıkış düğmelerini başlığa taşı; girişte ana sayfayı aç.
