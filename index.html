@@ -210,9 +210,12 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-s
 <div class="card"><label>Talimnamede ara</label><input id="ts" placeholder="ör. tetik, nefes, sıfırlama"><div id="tr"></div></div>
 </section>
 <section id="v-s" hidden>
-<div class="card"><label>Grup yayılımı sınırı, en uzak iki atış arası (cm)</label><input id="s1" type="number" step="0.1">
+<div class="card"><label>Tüfek ve sıfırlama hedefi</label><select id="s0"><option value="55">MPT-55 (mevcut 25 m hedef)</option><option value="76">MPT-76 (KKY 167-1(A) Şekil 2-7, 25 m)</option></select><p class="mut" id="s0n"></p>
+<label>Grup dairesi çapı sınırı (cm): 3 atımın sığması gereken daire</label><input id="s1" type="number" step="0.1">
 <label>Siyah bölge genişliği (cm)</label><input id="s2" type="number" step="0.1">
 <label>Siyah bölge yüksekliği (cm)</label><input id="s3" type="number" step="0.05">
+<label>Gez yan ayarı, 1 çıt (cm)</label><input id="s4" type="number" step="0.005">
+<label>Arpacık yükseklik ayarı, 1 çıt (cm)</label><input id="s5" type="number" step="0.005">
 <button class="p" id="sv">Ayarları kaydet</button><p id="sm" class="mut" role="status"></p>
 <p class="mut">Bu değerler örnektir; yetkili makamın belirlediği eşiklerle değiştirin. Her analiz kendi eşik sürümüyle saklanır. Veriler yalnızca bu cihazın tarayıcısında tutulur.</p></div>
 </section>
@@ -298,10 +301,19 @@ for(let i=1;i<=doc.numPages;i++){const c=await(await doc.getPage(i)).getTextCont
 if(!P.length){m.textContent="PDF'te okunabilir metin bulunamadı. Taranmış (fotoğraf) bir PDF olabilir; bu tür PDF'ler cihazda okunamaz.";return}
 const v={ad:f.name,t:Date.now(),n:doc.numPages,P};try{localStorage.setItem(TK,JSON.stringify(v))}catch(x){m.textContent="Talimname çok büyük, cihaza kaydedilemedi.";return}
 TAL=v;m.textContent=`Yüklendi: ${doc.numPages} sayfa, ${P.length} bölüm.`;rt()}catch(x){m.textContent="PDF okunamadı. Ayrıntı: "+(x&&x.message||x)}finally{e.target.value=""}};
-function rs(){$("#s1").value=db.cfg.spread;$("#s2").value=db.cfg.w;$("#s3").value=db.cfg.h}
-$("#sv").onclick=()=>{const a=+$("#s1").value,b=+$("#s2").value,c=+$("#s3").value;
-if(!(a>0&&b>0&&c>0)){$("#sm").textContent="Tüm değerler sıfırdan büyük olmalı.";return}
-db.cfg={spread:a,w:b,h:c,ver:db.cfg.ver+1};save();$("#sm").textContent="Kaydedildi. Eşik sürümü "+db.cfg.ver+"."};
+/* KKY 167-1(A) s. 2-12: 3 atımın vuruşları 3 cm çaplı bir daire içinde toplanmalı. Üç noktayı içine alan en küçük dairenin çapı. */
+function daireCap(P){const[a,b,c]=P,d=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]),x=d(b,c),y=d(a,c),z=d(a,b),m=Math.max(x,y,z),o=x*x+y*y+z*z-m*m;
+if(m*m>=o)return m;const A=Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))/2;return A>1e-9?x*y*z/(2*A):m}
+/* Tüfeğe göre hazır değerler. MPT-76: KKY 167-1(A) s. 2-5 Şekil 2-7 (gez 1 çıt 0,25 cm, arpacık 1 çıt 0,375 cm; siyah bölge ±16 çıt = 8 cm genişlik) ve s. 2-12 (3 cm daire). */
+const TF={"55":{w:7,h:3.75,cg:.75,ca:.75,ad:"MPT-55 sıfırlama hedefi",n:"Nişan noktası gri dairedir; grup merkezi siyah bölgenin içinde olmalıdır. Talimnamede MPT-55 hedefi bulunmadığından bu değerler önceki kaynağınızdan gelir."},
+"76":{w:8,h:5.2,cg:.25,ca:.375,ad:"MPT-76 sıfırlama hedefi",n:"Talimname Şekil 2-7: gri daire vuruş noktasıdır; grup merkezi bu noktada (en fazla 1,5 cm uzakta) olmalıdır. Gez 1 çıt 0,25 cm, arpacık 1 çıt 0,375 cm. Siyah bölge yüksekliği şekilden ölçülmüştür, kâğıdınızda cetvelle doğrulayın."}};
+const cf=()=>{const C=db.cfg;return{tf:C.tf||"55",cg:C.cg||.75,ca:C.ca||.75}};
+function baslik(){const t=document.querySelector("header small");if(t)t.textContent=TF[cf().tf].ad+" · 25 metre · 3 atış";STEP[0]=cf().tf==="76"?"Kalibrasyon 1/3 (mavi): vuruş noktasına, gri daire merkezine dokunun":"Kalibrasyon 1/3 (mavi): nişan noktasına, gri daire merkezine dokunun"}
+function rs(){const c=cf();$("#s0").value=c.tf;$("#s0n").textContent=TF[c.tf].n;$("#s1").value=db.cfg.spread;$("#s2").value=db.cfg.w;$("#s3").value=db.cfg.h;$("#s4").value=c.cg;$("#s5").value=c.ca}
+$("#s0").onchange=()=>{const t=TF[$("#s0").value];$("#s0n").textContent=t.n;$("#s1").value=3;$("#s2").value=t.w;$("#s3").value=t.h;$("#s4").value=t.cg;$("#s5").value=t.ca;$("#sm").textContent="Talimname değerleri dolduruldu. Kaydetmek için Ayarları kaydet düğmesine basın."};
+$("#sv").onclick=()=>{const a=+$("#s1").value,b=+$("#s2").value,c=+$("#s3").value,g=+$("#s4").value,k=+$("#s5").value;
+if(!(a>0&&b>0&&c>0&&g>0&&k>0)){$("#sm").textContent="Tüm değerler sıfırdan büyük olmalı.";return}
+db.cfg={spread:a,w:b,h:c,tf:$("#s0").value,cg:g,ca:k,ver:db.cfg.ver+1};save();baslik();$("#sm").textContent="Kaydedildi. Eşik sürümü "+db.cfg.ver+"."};
 $("#ph").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
 im.onload=()=>{img=im;const k=Math.min(1,1600/im.width);cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);reset();otomatik()};
 im.onerror=()=>msg("Fotoğraf açılamadı. Başka bir dosya seçin.");im.src=URL.createObjectURL(f)};
@@ -385,14 +397,14 @@ $("#cn").onclick=()=>{$("#cf").hidden=true;pts=pts.slice(0,3);autoSh=false;draw(
 function run(sh,d){const[o,l,r]=pts,C=db.cfg,s=Math.hypot(r[0]-l[0],r[1]-l[1])/C.w;
 if(s<5)return msg("Görüntü çözünürlüğü yetersiz ("+s.toFixed(1)+" piksel/cm). Hedefe yaklaşıp yeniden çekin; sonuç üretilmedi.");
 const P=sh.map(p=>[(p[0]-o[0])/s,(o[1]-p[1])/s]),cx=P.reduce((a,p)=>a+p[0],0)/3,cy=P.reduce((a,p)=>a+p[1],0)/3;
-let sp=0;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)sp=Math.max(sp,Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]));
-const ok=sp<=C.spread,ic=Math.abs(cx)<=C.w/2&&cy>=0&&cy<=C.h,dd=ok?(ic?1:2):3;
-const dx=cx,dy=cy-C.h/2,ct=v=>(Math.abs(v)/0.75).toFixed(1);
+const sp=daireCap(P);
+const K=cf(),m76=K.tf==="76",ok=sp<=C.spread,ic=m76?Math.hypot(cx,cy)<=1.5:Math.abs(cx)<=C.w/2&&cy>=0&&cy<=C.h,dd=ok?(ic?1:2):3;
+const dx=cx,dy=m76?cy:cy-C.h/2,ctx=v=>(Math.abs(v)/K.cg).toFixed(1),cty=v=>(Math.abs(v)/K.ca).toFixed(1);
 const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),hx=Math.max(...xs)-Math.min(...xs),hy=Math.max(...ys)-Math.min(...ys);
-const nd=nedenler(P,hx,hy,dd,C),ht=hatalar(P,hx,hy,dd,C,dx,dy,d||autoSh);let fix="";if(dd===2){const a=[];if(Math.abs(dy)>.05)a.push((dy<0?"Arpacık aşağı":"Arpacık yukarı")+": "+ct(dy)+" çıt");if(Math.abs(dx)>.05)a.push((dx<0?"Gez sağa":"Gez sola")+": "+ct(dx)+" çıt");fix=a.join(", ")}
+const nd=nedenler(P,hx,hy,dd,C),ht=hatalar(P,hx,hy,dd,C,dx,dy,d||autoSh);let fix="";if(dd===2){const a=[];if(Math.abs(dy)>.05)a.push((dy<0?"Arpacık aşağı":"Arpacık yukarı")+": "+cty(dy)+" çıt");if(Math.abs(dx)>.05)a.push((dx<0?"Gez sağa":"Gez sola")+": "+ctx(dx)+" çıt");fix=a.join(", ")}
 last={d:dd,sp,cx,cy,dup:d,ver:C.ver,P,hx,hy,f:nd.f||[],h:ht};
-const pl=`<svg class="pl" viewBox="-8 -9 16 12"><rect x="${-C.w/2}" y="${-C.h}" width="${C.w}" height="${C.h}" fill="currentColor" opacity=".85"/><circle cx="0" cy="0" r=".5" fill="none" stroke="#9aa" stroke-width=".1"/>${P.map(p=>`<circle cx="${p[0]}" cy="${-p[1]}" r=".25" fill="#e53935"/>`).join("")}<path d="M${cx-.5} ${-cy}h1M${cx} ${-cy-.5}v1" stroke="#1976d2" stroke-width=".12"/></svg>`;
-$("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (nişan noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup yayılımı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread})</dd><dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd><dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}${talHTML(dd===2?["z"].concat(ht):(nd.f||[]).concat(ht))}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
+const pl=`<svg class="pl" viewBox="-8 -9 16 12"><rect x="${-C.w/2}" y="${-C.h}" width="${C.w}" height="${C.h}" fill="currentColor" opacity=".85"/><circle cx="0" cy="0" r="${m76?1.5:.5}" fill="none" stroke="#9aa" stroke-width=".1"${m76?' stroke-dasharray=".3 .2"':""}/>${P.map(p=>`<circle cx="${p[0]}" cy="${-p[1]}" r=".25" fill="#e53935"/>`).join("")}<path d="M${cx-.5} ${-cy}h1M${cx} ${-cy-.5}v1" stroke="#1976d2" stroke-width=".12"/></svg>`;
+$("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (${m76?"vuruş":"nişan"} noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup dairesi çapı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread} cm; üç vuruşu içine alan en küçük daire)</dd>${m76?`<dt>Vuruş noktasına uzaklık</dt><dd>${Math.hypot(cx,cy).toFixed(1)} cm (${ic?"uygun":"1,5 cm\u2019den fazla"})</dd>`:`<dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd>`}<dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut"><b>Talimname (KKY 167-1(A), s. 2-12, 2-13):</b> ${dd===3?"vuruşlar 3 cm çaplı daire içinde toplanmadığı için atıcı, yaptığı hataları giderecek uygun MNAE istasyonlarına gönderilir; hataların giderildiğine karar verilirse tekrar 3 tek tek atım yaptırılır.":dd===2?"eğitici sıfırlama düzeltmesini tüfeğe uygular, ardından kontrol için 3 tek tek atım daha yaptırılır.":"vuruşlar 3 cm çaplı daire içinde; sıfırlama uygunsa sonraki sıralı görev atışına geçilir."} Sonuç atıcının MNAE takip kartına kaydedilir.</p><p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}${talHTML(dd===2?["z"].concat(ht):(nd.f||[]).concat(ht))}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
 $("#sy").onclick=()=>{$("#sq").hidden=true;$("#sf").hidden=false};
 $("#fc").onclick=()=>{$("#sf").hidden=true;$("#sq").hidden=false};
 $("#sn").onclick=()=>{clearPhoto();msg("Kayıt yapılmadı. Fotoğraf silindi.")};
@@ -403,7 +415,7 @@ if(!p){if(!ad||!ru){m.textContent="Yeni personel için ad soyad ve rütbe de ger
 db.recs.push({id:uid(),t:Date.now(),pid:p.id,d:last.d,sp:last.sp,cx:last.cx,cy:last.cy,dup:last.dup,ver:last.ver,hx:last.hx,hy:last.hy,f:last.f,h:last.h,P:last.P.map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)])});
 if(!save()){m.textContent="Kayıt yapılamadı.";return}
 const nm=p.ad;clearPhoto();msg("Kaydedildi: "+nm+". Fotoğraf cihazda saklanmadı.")}}
-ra();
+baslik();ra();
 </script>
 <style>
 #authGate{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
