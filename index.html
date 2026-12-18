@@ -1466,4 +1466,370 @@ if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostnam
   window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 }
 </script>
+<script id="apats-sync-js">
+/* APATS ortak veri tabanı ayarı (Firebase web anahtarı gizli değildir; erişimi Firestore kuralları korur) */
+window.APATS_FIREBASE=window.APATS_FIREBASE||{apiKey:"",projectId:""};
+/* APATS ortak veri tabanı (Google Firebase, ücretsiz Spark planı).
+   Kayıtlar bu cihazda sıkıştırılıp AES-256 ile şifrelenir, buluta yalnızca şifreli hali gider.
+   Eşitleme parolası cihazdan çıkmaz; Google'a bile yalnızca ondan türetilen giriş anahtarı gider. */
+(function () {
+  'use strict';
+  var CONFIG = window.APATS_FIREBASE || {};
+  if (!window.crypto || !crypto.subtle || !window.fetch || !window.localStorage) return;
+  var K_AUTH = 'apats_auth_prototype_v1', K_SHOOT = 'atis_v1', K_CFG = 'apats_sync_v1', K_BASE = 'apats_sync_base_v2';
+  var ls = window.localStorage, rawSet = Storage.prototype.setItem, rawRemove = Storage.prototype.removeItem;
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  var PART = 900000; // Firestore belge sınırı 1 MiB; şifreli veri 900 KB'lık parçalara bölünür.
+
+  // ---------- yardımcılar ----------
+  function b64(u8) { var s = '', i, n = 0x8000; for (i = 0; i < u8.length; i += n) s += String.fromCharCode.apply(null, u8.subarray(i, i + n)); return btoa(s); }
+  function unb64(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function canon(x) { // anahtar sırasından bağımsız karşılaştırma
+    if (x === undefined) return 'null';
+    if (x === null || typeof x !== 'object') return JSON.stringify(x);
+    if (Array.isArray(x)) return '[' + x.map(canon).join(',') + ']';
+    return '{' + Object.keys(x).sort().filter(function (k) { return x[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + canon(x[k]); }).join(',') + '}';
+  }
+  function same(a, b) { return canon(a) === canon(b); }
+  function readJ(k) { try { return JSON.parse(ls.getItem(k) || 'null'); } catch (e) { return null; } }
+  function rnd(n) { return b64(crypto.getRandomValues(new Uint8Array(n))).replace(/[+/=]/g, ''); }
+  async function pipe(u8, Stream, mode) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream(mode))).arrayBuffer()); }
+  var canZip = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+
+  // ---------- şifreleme ----------
+  async function pbkdf2Bits(pass, salt, iter) {
+    var base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits', 'deriveKey']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: iter, hash: 'SHA-256' }, base, 256));
+  }
+  // Google hesabına gönderilen giriş anahtarı (eşitleme parolasının kendisi değil).
+  async function loginSecret(email, pass) { return 'A1-' + b64(await pbkdf2Bits(pass, 'apats-giris:' + email.toLowerCase(), 120000)); }
+  async function dataKey(pass, salt) {
+    var raw = await pbkdf2Bits(pass, 'apats-veri:' + salt, 310000);
+    return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(key, obj) {
+    var u = enc.encode(JSON.stringify(obj)), z = 0;
+    if (canZip) { u = await pipe(u, CompressionStream, 'gzip'); z = 1; }
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, u));
+    return { iv: b64(iv), z: z, ct: b64(ct) };
+  }
+  async function open(key, box) {
+    var u;
+    try { u = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct))); }
+    catch (e) { throw err('BAD_PASSPHRASE'); }
+    if (box.z) { if (!canZip) throw err('OLD_BROWSER'); u = await pipe(u, DecompressionStream, 'gzip'); }
+    return JSON.parse(dec.decode(u));
+  }
+
+  // ---------- birleştirme (üç yönlü: base = son eşitlemenin özeti, L = bu cihaz, R = bulut) ----------
+  // Son eşitlemedeki hal cihazda yalnızca kısa özetler (parmak izi) olarak tutulur; yer kaplamaz.
+  function h(x) { // cyrb53
+    var str = canon(x), h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  var NONE = h(undefined);
+  var KEYS = { users: function (u) { return u.user; }, requests: function (q) { return q.id; }, people: function (p) { return p.id; }, recs: function (r) { return r.id; } };
+  function listDigest(a, keyOf) { var o = {}; (Array.isArray(a) ? a : []).forEach(function (x) { if (x && keyOf(x) != null) o[String(keyOf(x))] = h(x); }); return o; }
+  function digest(st) {
+    var A = st.auth, S = st.shooting;
+    return {
+      auth: A ? { admin: h(A.admin), users: listDigest(A.users, KEYS.users), requests: listDigest(A.requests, KEYS.requests) } : null,
+      shooting: S ? { people: listDigest(S.people, KEYS.people), recs: listDigest(S.recs, KEYS.recs), cfg: h(S.cfg) } : null
+    };
+  }
+  function pick(bh, L, R) {
+    var l = h(L), r = h(R); bh = bh || NONE;
+    if (l === r) return L;
+    if (l === bh) return R;   // bu cihaz değiştirmedi -> buluttaki
+    if (r === bh) return L;   // bulut değişmedi -> bu cihazdaki
+    return L;                 // ikisi de değiştirdi -> bu cihazdaki
+  }
+  function mergeList(base, L, R, keyOf) {
+    function m(a) { var o = new Map(); (Array.isArray(a) ? a : []).forEach(function (x) { if (x && keyOf(x) != null) o.set(String(keyOf(x)), x); }); return o; }
+    var B = base || {}, Lm = m(L), Rm = m(R), out = [], seen = new Set();
+    [].concat(Array.isArray(L) ? L : [], Array.isArray(R) ? R : []).forEach(function (x) {
+      var k = x && keyOf(x); if (k == null) return; k = String(k); if (seen.has(k)) return; seen.add(k);
+      var v = pick(B[k], Lm.get(k), Rm.get(k)); if (v !== undefined) out.push(v);
+    });
+    return out;
+  }
+  function mergeAuth(base, L, R) {
+    if (!L) return R || null; if (!R) return L;
+    return Object.assign({}, R, L, {
+      // Bu cihaz ilk kez bağlanıyorsa buluttaki ana yönetici geçerli olur (tek ana yönetici).
+      admin: (!base && R.admin) ? R.admin : (pick(base && base.admin, L.admin, R.admin) || L.admin || R.admin),
+      users: mergeList(base && base.users, L.users, R.users, KEYS.users),
+      requests: mergeList(base && base.requests, L.requests, R.requests, KEYS.requests),
+      created: L.created || R.created
+    });
+  }
+  function mergeShooting(base, L, R) {
+    if (!L) return R || null; if (!R) return L;
+    var people = mergeList(base && base.people, L.people, R.people, KEYS.people);
+    var bySicil = new Map(), alias = new Map(), uniq = [];
+    people.forEach(function (p) { // aynı sicil iki cihazda ayrı eklendiyse tek kişide topla
+      var s = String(p.sicil || '').trim();
+      if (s && bySicil.has(s)) { alias.set(p.id, bySicil.get(s).id); return; }
+      if (s) bySicil.set(s, p); uniq.push(p);
+    });
+    var recs = mergeList(base && base.recs, L.recs, R.recs, KEYS.recs)
+      .map(function (r) { return alias.has(r.pid) ? Object.assign({}, r, { pid: alias.get(r.pid) }) : r; });
+    recs.sort(function (a, b) { return (a.t || 0) - (b.t || 0); });
+    return Object.assign({}, R, L, { people: uniq, recs: recs, cfg: pick(base && base.cfg, L.cfg, R.cfg) || L.cfg || R.cfg });
+  }
+  function merge(base, local, remote) {
+    base = base || {};
+    return { auth: mergeAuth(base.auth, local.auth, remote.auth), shooting: mergeShooting(base.shooting, local.shooting, remote.shooting) };
+  }
+
+  // ---------- Firebase (REST) ----------
+  function err(code) { var e = new Error(code); e.code = code; return e; }
+  function configured() { return !!(CONFIG.apiKey && CONFIG.projectId); }
+  var idToken = null, idTokenExp = 0;
+  async function call(url, opt) {
+    var r = await fetch(url, opt), j = await r.json().catch(function () { return {}; });
+    if (!r.ok) { var m = (j.error && (j.error.status === 'FAILED_PRECONDITION' || j.error.status === 'ALREADY_EXISTS' || j.error.status === 'NOT_FOUND' || j.error.status === 'ABORTED' ? 'CONFLICT' : (j.error.message || j.error.status))) || String(r.status); throw err(String(m).split(' ')[0]); }
+    return j;
+  }
+  function postJ(url, body) { return call(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  function gapi(h) { return (CONFIG.authHost || 'https://') + h; }
+    async function signIn(email, secret, create) {
+    var j = await postJ(gapi('identitytoolkit.googleapis.com/v1/accounts:') + (create ? 'signUp' : 'signInWithPassword') + '?key=' + encodeURIComponent(CONFIG.apiKey), { email: email, password: secret, returnSecureToken: true });
+    idToken = j.idToken; idTokenExp = Date.now() + (Number(j.expiresIn) - 120) * 1000;
+    return { uid: j.localId, refreshToken: j.refreshToken, email: j.email || email };
+  }
+  async function token() {
+    if (idToken && Date.now() < idTokenExp) return idToken;
+    var c = cfg(); if (!c || !c.refreshToken) throw err('NOT_CONNECTED');
+    var j = await call(gapi('securetoken.googleapis.com/v1/token?key=') + encodeURIComponent(CONFIG.apiKey), {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(c.refreshToken) });
+    idToken = j.id_token; idTokenExp = Date.now() + (Number(j.expires_in) - 120) * 1000;
+    if (j.refresh_token && j.refresh_token !== c.refreshToken) { c.refreshToken = j.refresh_token; saveCfg(c); }
+    return idToken;
+  }
+  function root() { return 'projects/' + CONFIG.projectId + '/databases/(default)/documents'; }
+  function api() { return (CONFIG.host || 'https://firestore.googleapis.com') + '/v1/'; }
+  async function auth() { return { Authorization: 'Bearer ' + await token() }; }
+  async function getDoc(path) {
+    var r = await fetch(api() + root() + '/' + path, { headers: await auth() });
+    if (r.status === 404) return null;
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw err((j.error && j.error.status) || String(r.status));
+    var f = j.fields || {}, o = { updateTime: j.updateTime };
+    Object.keys(f).forEach(function (k) { var v = f[k]; o[k] = v.stringValue !== undefined ? v.stringValue : v.integerValue !== undefined ? Number(v.integerValue) : v.timestampValue; });
+    return o;
+  }
+  // Bulut: sync/{uid} (başlık) + sync/{uid}/parts/{i} (şifreli parçalar). Hepsi tek seferde, bölünmeden yazılır.
+  async function readCloud(uid) {
+    for (var a = 0; a < 3; a++) {
+      var head = await getDoc('sync/' + uid); if (!head) return null;
+      var parts = [];
+      for (var i = 0; i < head.n; i++) parts.push(getDoc('sync/' + uid + '/parts/' + i));
+      parts = await Promise.all(parts);
+      if (parts.every(function (p) { return p && p.gen === head.gen; })) {
+        head.ct = parts.map(function (p) { return p.d; }).join(''); return head;
+      }
+    }
+    throw err('BUSY');
+  }
+  async function writeCloud(uid, box, salt, prev) {
+    var gen = rnd(9), chunks = [];
+    for (var i = 0; i < box.ct.length || i === 0; i += PART) chunks.push(box.ct.slice(i, i + PART));
+    var base = root() + '/sync/' + uid, S = function (v) { return { stringValue: String(v) }; };
+    var writes = [{
+      update: { name: base, fields: { v: { integerValue: '2' }, salt: S(salt), iv: S(box.iv), z: { integerValue: String(box.z) }, n: { integerValue: String(chunks.length) }, gen: S(gen), updated: { timestampValue: new Date().toISOString() } } },
+      currentDocument: prev ? { updateTime: prev.updateTime } : { exists: false }
+    }];
+    chunks.forEach(function (d, i) { writes.push({ update: { name: base + '/parts/' + i, fields: { gen: S(gen), d: S(d) } } }); });
+    for (var j = chunks.length; prev && j < prev.n; j++) writes.push({ delete: base + '/parts/' + j });
+    try {
+      var res = await call(api() + root() + ':commit', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, await auth()), body: JSON.stringify({ writes: writes }) });
+      return (res.writeResults && res.writeResults[0] && res.writeResults[0].updateTime) || true;
+    } catch (e) { if (e.code === 'CONFLICT') return false; throw e; }
+  }
+
+  // ---------- eşitleme ----------
+  function cfg() { return readJ(K_CFG); }
+  function saveCfg(c) { rawSet.call(ls, K_CFG, JSON.stringify(c)); }
+  var keyCache = null;
+  async function keyFor(pass, salt) {
+    if (keyCache && keyCache.salt === salt && keyCache.pass === pass) return keyCache.key;
+    var key = await dataKey(pass, salt); keyCache = { salt: salt, pass: pass, key: key }; return key;
+  }
+  function localState() { return { auth: readJ(K_AUTH), shooting: readJ(K_SHOOT) }; }
+  function loggedIn() { var g = document.getElementById('authGate'); return !!(g && g.hidden); }
+  function applyLocal(m) {
+    if (m.auth) rawSet.call(ls, K_AUTH, JSON.stringify(m.auth));
+    if (m.shooting) rawSet.call(ls, K_SHOOT, JSON.stringify(m.shooting));
+    rawSet.call(ls, K_BASE, JSON.stringify(digest(m)));
+    if (window.APATSWebMirror) window.APATSWebMirror();
+  }
+  var lastHead = null, pendingMerged = null;
+  async function syncOnce(opts) {
+    var c = cfg(); if (!c) throw err('NOT_CONNECTED');
+    for (var attempt = 0; attempt < 4; attempt++) {
+      var local = localState(), base = readJ(K_BASE);
+      // Hızlı yol: bulut ve bu cihaz son eşitlemeden beri değişmediyse parçaları indirme.
+      if (!opts.full && lastHead && base && same(base, digest(local))) {
+        var h = await getDoc('sync/' + c.uid);
+        if (h && h.updateTime === lastHead) return 'ok';
+      }
+      var doc = await readCloud(c.uid), remote = { auth: null, shooting: null }, salt = doc ? doc.salt : rnd(16);
+      var key = await keyFor(c.pass, salt);
+      if (doc) remote = await open(key, doc);
+      var merged = merge(base, local, remote);
+      if (!doc || !same(merged, remote)) {
+        if (!merged.auth && !merged.shooting && !doc) { lastHead = null; return 'ok'; }
+        var wrote = await writeCloud(c.uid, await seal(key, merged), salt, doc);
+        if (!wrote) continue; // başka cihaz aynı anda yazdı
+        lastHead = typeof wrote === 'string' ? wrote : null;
+      } else lastHead = doc.updateTime;
+      c.last = new Date().toISOString(); saveCfg(c);
+      if (same(merged, local)) { rawSet.call(ls, K_BASE, JSON.stringify(digest(merged))); pendingMerged = null; return 'ok'; }
+      // Uygulama açıkken veriler bellekte; yeni kayıtları göstermek için sayfa yenilenmeli.
+      var ae = document.activeElement, typing = ae && ae.tagName === 'INPUT' && ae.value;
+      if ((loggedIn() || typing) && !opts.apply) { pendingMerged = merged; return 'later'; }
+      applyLocal(merged); return 'reload';
+    }
+    throw err('BUSY');
+  }
+
+  var ERR = {
+    INVALID_LOGIN_CREDENTIALS: 'E-posta veya eşitleme parolası hatalı.', INVALID_PASSWORD: 'E-posta veya eşitleme parolası hatalı.', EMAIL_NOT_FOUND: 'Bu e-postayla ortak hesap yok.',
+    EMAIL_EXISTS: 'Bu e-postayla ortak hesap zaten var; parolayı kontrol edin.', INVALID_EMAIL: 'E-posta adresi geçersiz.', WEAK_PASSWORD: 'Eşitleme parolası çok kısa.',
+    USER_DISABLED: 'Bu ortak hesap kapatılmış.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Çok fazla deneme yapıldı, biraz sonra tekrar deneyin.',
+    OPERATION_NOT_ALLOWED: 'Firebase\'de "E-posta/Şifre" girişi açılmamış.', CONFIGURATION_NOT_FOUND: 'Firebase\'de "E-posta/Şifre" girişi açılmamış.',
+    BAD_PASSPHRASE: 'Eşitleme parolası buluttaki verilerle uyuşmuyor.', OLD_BROWSER: 'Bu cihazın tarayıcısı eski; lütfen güncelleyin.',
+    PERMISSION_DENIED: 'Bulut erişimi reddedildi (Firestore kuralları kontrol edilmeli).', RESOURCE_EXHAUSTED: 'Ücretsiz günlük kullanım sınırı doldu; yarın otomatik devam eder.',
+    NOT_CONNECTED: 'Bu cihaz ortak veri tabanına bağlı değil.', BUSY: 'Başka bir cihaz aynı anda eşitliyor, biraz sonra tekrar deneyin.',
+    TOKEN_EXPIRED: 'Oturum süresi doldu, bağlantıyı kesip yeniden bağlanın.', INVALID_REFRESH_TOKEN: 'Oturum süresi doldu, bağlantıyı kesip yeniden bağlanın.'
+  };
+  function errText(e) {
+    if (e && ERR[e.code]) return ERR[e.code];
+    if (navigator.onLine === false || (e && e.name === 'TypeError')) return 'İnternet yok. Kayıtlar cihazda duruyor; bağlantı gelince eşitlenecek.';
+    return 'Eşitleme yapılamadı (' + ((e && e.message) || 'bilinmeyen hata') + ').';
+  }
+
+  // ---------- arayüz ----------
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, text) { var x = document.createElement(tag); for (var k in attrs || {}) x.setAttribute(k, attrs[k]); if (text) x.textContent = text; return x; }
+  var lastMsg = '', lastBad = false;
+  function status(t, bad) { lastMsg = t; lastBad = !!bad; var m = $('apatsSyncMsg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--bad,#c0392b)' : ''; } }
+  function banner(show) {
+    var b = $('apatsSyncBanner');
+    if (!show) { if (b) b.remove(); return; }
+    if (b) return;
+    b = el('div', { id: 'apatsSyncBanner', role: 'status' });
+    b.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:10000;background:#263d32;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 6px 20px #0004;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between';
+    b.appendChild(el('span', null, 'Diğer cihazdan yeni kayıtlar geldi.'));
+    var btn = el('button', { type: 'button' }, 'Güncelle'); btn.style.cssText = 'background:#fff;color:#263d32;margin:0;white-space:nowrap;border:0';
+    btn.addEventListener('click', function () { if (pendingMerged) applyLocal(pendingMerged); location.reload(); });
+    b.appendChild(btn); document.body.appendChild(b);
+  }
+  function render() {
+    var box = $('apatsSyncBox'); if (!box) return;
+    box.textContent = '';
+    var sm = $('apatsSyncSummary');
+    if (sm) sm.textContent = cfg() ? 'Ortak veri tabanı: bağlı ✓' : 'Ortak veri tabanı (cihazlar arası)';
+    else box.appendChild(el('b', null, 'Ortak veri tabanı'));
+    if (!configured()) { box.appendChild(el('p', { class: 'mut' }, 'Ortak veri tabanı henüz ayarlanmadı.')); return; }
+    var c = cfg();
+    if (c) {
+      var p = el('p', { class: 'mut' });
+      p.appendChild(document.createTextNode('Bağlı: ' + (c.email || '')));
+      p.appendChild(el('br'));
+      p.appendChild(document.createTextNode('Son eşitleme: ' + (c.last ? new Date(c.last).toLocaleString('tr-TR') : 'henüz yok')));
+      box.appendChild(p);
+      var now = el('button', { type: 'button', id: 'apatsSyncNow', class: 'p' }, 'Şimdi eşitle');
+      var off = el('button', { type: 'button', id: 'apatsSyncOff' }, 'Bağlantıyı kes');
+      now.addEventListener('click', function () { run({ manual: true, full: true }); });
+      off.addEventListener('click', function () {
+        if (!confirm('Bu cihazın ortak veri tabanı bağlantısı kesilsin mi? Cihazdaki kayıtlar silinmez.')) return;
+        rawRemove.call(ls, K_CFG); rawRemove.call(ls, K_BASE); idToken = null; keyCache = null; lastHead = null; status(''); render();
+      });
+      box.appendChild(now); box.appendChild(off);
+    } else {
+      box.appendChild(el('p', { class: 'mut' }, 'iPhone, Android ve bilgisayardaki kayıtların ortak olması için her cihazda aynı e-posta ve eşitleme parolasıyla bağlanın. Kayıtlar bu cihazda şifrelenip öyle gönderilir.'));
+      box.appendChild(el('label', { for: 'apatsSyncE' }, 'Ortak hesap e-postası'));
+      box.appendChild(el('input', { id: 'apatsSyncE', type: 'email', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }));
+      box.appendChild(el('label', { for: 'apatsSyncK' }, 'Eşitleme parolası (en az 8 karakter, bütün cihazlarda aynı)'));
+      box.appendChild(el('input', { id: 'apatsSyncK', type: 'password', autocomplete: 'off' }));
+      var b = el('button', { type: 'button', id: 'apatsSyncConnect', class: 'p' }, 'Bağlan');
+      b.addEventListener('click', connect); box.appendChild(b);
+    }
+    var m = el('p', { id: 'apatsSyncMsg', class: 'mut', role: 'status' }); box.appendChild(m); status(lastMsg, lastBad);
+  }
+  async function connect() {
+    var email = $('apatsSyncE').value.trim().toLowerCase(), pass = $('apatsSyncK').value;
+    if (!email) { status('E-postayı girin.', true); return; }
+    if (pass.length < 8) { status('Eşitleme parolası en az 8 karakter olmalı.', true); return; }
+    status('Bağlanılıyor...');
+    try {
+      var secret = await loginSecret(email, pass), a;
+      try { a = await signIn(email, secret, false); }
+      catch (e) {
+        if (e.code !== 'EMAIL_NOT_FOUND' && e.code !== 'INVALID_LOGIN_CREDENTIALS') throw e;
+        // Hesap yoksa ilk cihaz oluşturur; varsa parola yanlıştır (signUp EMAIL_EXISTS döner).
+        if (!confirm('Bu e-postayla ortak hesap bulunamadı. Yeni ortak hesap oluşturulsun mu?\n\nEşitleme parolasını unutmayın: unutulursa buluttaki kopya açılamaz (cihazdaki kayıtlar durur).')) { status(''); return; }
+        a = await signIn(email, secret, true);
+      }
+      lastHead = null; rawRemove.call(ls, K_BASE);
+      saveCfg({ email: a.email, uid: a.uid, refreshToken: a.refreshToken, pass: pass });
+      var doc = await readCloud(a.uid);
+      if (doc) { try { await open(await keyFor(pass, doc.salt), doc); } catch (e) { rawRemove.call(ls, K_CFG); throw e; } }
+      render(); await run({ manual: true, full: true, apply: !loggedIn() });
+    } catch (e) { status(errText(e), true); }
+  }
+  var busy = false, again = false;
+  async function run(opts) {
+    opts = opts || {};
+    if (!cfg() || !configured()) return;
+    if (busy) { again = true; return; }
+    busy = true; if (opts.manual) status('Eşitleniyor...');
+    try {
+      var r = await syncOnce(opts);
+      if (r === 'reload') {
+        var n = Number(sessionStorage.getItem('apatsSyncReloads') || 0);
+        if (n < 3) { sessionStorage.setItem('apatsSyncReloads', String(n + 1)); status('Yeni kayıtlar alındı, sayfa yenileniyor...'); setTimeout(function () { location.reload(); }, 400); return; }
+      }
+      sessionStorage.removeItem('apatsSyncReloads');
+      banner(r === 'later'); render();
+      status(r === 'later' ? 'Diğer cihazdan yeni kayıtlar var; alttaki "Güncelle" düğmesine dokunun.' : 'Eşitlendi.');
+    } catch (e) { render(); status(errText(e), true); }
+    finally { busy = false; if (again) { again = false; setTimeout(run, 500); } }
+  }
+  var t = null;
+  function schedule() { clearTimeout(t); t = setTimeout(function () { run(); }, 4000); }
+  var P = Storage.prototype, oS = P.setItem, oR = P.removeItem;
+  P.setItem = function (k, v) { oS.call(this, k, v); if (this === window.localStorage && (k === K_AUTH || k === K_SHOOT)) schedule(); };
+  P.removeItem = function (k) { oR.call(this, k); if (this === window.localStorage && (k === K_AUTH || k === K_SHOOT)) schedule(); };
+
+  function mount() {
+    var anchor = $('apatsBackupMsg'); if (!anchor || $('apatsSyncBox')) return;
+    var box = el('div', { id: 'apatsSyncBox' });
+    var bk = document.querySelector('#authGate details.apBk');
+    if (bk) { // giriş ekranında "Veri yedeği" gibi açılır bölüm
+      var d = el('details', { class: 'apBk', id: 'apatsSyncDetails' }); d.appendChild(el('summary', { id: 'apatsSyncSummary' }));
+      box.style.cssText = 'text-align:left;padding:6px 2px';
+      d.appendChild(box); bk.parentNode.insertBefore(d, bk.nextSibling);
+      try { var s0 = bk.querySelector('summary'); if (s0) d.firstChild.style.color = getComputedStyle(s0).color; } catch (e) {}
+    } else {
+      box.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid #d4ddd5';
+      anchor.parentNode.appendChild(box);
+    }
+    render();
+    run({ full: true });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') run(); });
+    window.addEventListener('online', function () { run(); });
+    setInterval(function () { if (document.visibilityState === 'visible') run(); }, 120000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 0); }); else setTimeout(mount, 0);
+  window.APATSSync = { run: run, syncOnce: syncOnce, _merge: merge, _canon: canon };
+})();
+</script>
 </body></html>
