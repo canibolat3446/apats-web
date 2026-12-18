@@ -513,18 +513,36 @@ baslik();ra();
   <p id="authSubtitle">Çevrimdışı personel ve kayıt yönetimi</p>
   <div id="authMsg" role="status" aria-live="polite"></div>
   <div id="firstAdmin">
-   <h3>İlk yönetici hesabını oluştur</h3>
+   <h3>Ana yönetici hesabını oluştur</h3>
+   <p class="mut" style="margin:0 0 8px">Bu cihazda tek bir ana yönetici olur. Diğer personel kendi profilini oluşturur; gerekirse ana yönetici onlara yöneticilik verir.</p>
    <label>Yönetici kullanıcı adı</label><input id="setupUser" autocomplete="username" placeholder="Kullanıcı adı">
    <label>Parola (en az 10 karakter)</label><input id="setupPass" type="password" autocomplete="new-password" placeholder="Parola">
    <label>Parolayı tekrar gir</label><input id="setupPass2" type="password" autocomplete="new-password" placeholder="Parolayı tekrar gir">
-   <button class="p" id="setupBtn">Yönetici hesabını oluştur</button>
+   <button class="p" id="setupBtn">Ana yönetici hesabını oluştur</button>
   </div>
   <div id="loginArea" hidden>
    <label>Kullanıcı adı</label><input id="loginUser" autocomplete="username" placeholder="Kullanıcı adı">
    <label>Parola</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Parola">
    <button class="p" id="loginBtn">Giriş yap</button>
    <button id="showResetBtn">Parola sıfırlama talebi oluştur</button>
+   <button id="showRegisterBtn" hidden>Personel profili oluştur</button>
    <button id="showCreateAdminBtn">Yönetici hesabı oluştur</button>
+  </div>
+  <div id="registerArea" hidden>
+   <h3>Personel profili oluştur</h3>
+   <p class="mut" style="margin:0 0 8px">Profiliniz personel yetkisiyle açılır. Yöneticilik gerekiyorsa ana yönetici verir.</p>
+   <label>Adı soyadı</label><input id="regFullName" autocomplete="name">
+   <label>Rütbesi</label><input id="regRank">
+   <label>Sicil numarası</label><input id="regRegistry">
+   <label>Görevi</label><input id="regDuty">
+   <label>Birliği</label><input id="regUnit">
+   <label>Kayıtlı e-posta</label><input id="regEmail" type="email" autocomplete="email">
+   <label>Kayıtlı telefon (isteğe bağlı)</label><input id="regPhone" type="tel" autocomplete="tel">
+   <label>Kullanıcı adı</label><input id="regUser" autocomplete="username" placeholder="Kullanıcı adı">
+   <label>Parola (en az 10 karakter)</label><input id="regPass" type="password" autocomplete="new-password" placeholder="Parola">
+   <label>Parolayı tekrar gir</label><input id="regPass2" type="password" autocomplete="new-password" placeholder="Parolayı tekrar gir">
+   <button class="p" id="registerBtn">Profilimi oluştur</button>
+   <button id="cancelRegisterBtn">Geri dön</button>
   </div>
   <div id="resetArea" hidden>
    <h3>Parola sıfırlama talebi</h3>
@@ -589,10 +607,12 @@ document.addEventListener("DOMContentLoaded",()=>{
    return b64(bits);
  }
  function show(which){
-   ["firstAdmin","loginArea","resetArea","adminArea"].forEach(id=>$(id).hidden=id!==which);
+   ["firstAdmin","loginArea","resetArea","adminArea","registerArea"].forEach(id=>$(id).hidden=id!==which);
    msg("");
+   const st=read(),hasAdmin=!!(st&&st.admin);$("showCreateAdminBtn").hidden=hasAdmin;$("showRegisterBtn").hidden=!hasAdmin;
  }
- let activeUser=null, isAdminSession=false;
+ let activeUser=null, isAdminSession=false, isMainAdmin=false;
+ const ROLE_TR={personel:"Personel",amir:"Birim yetkilisi",goruntuleyici:"Görüntüleyici",yonetici:"Yönetici"};
  function enter(){
    $("authGate").hidden=true;$("logoutBtn").hidden=false;
    document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="visible");
@@ -629,11 +649,11 @@ document.addEventListener("DOMContentLoaded",()=>{
    if(!s||!s.admin){show("firstAdmin");return}
    try{
      if(u===s.admin.user && await hash(p,s.admin.salt)===s.admin.hash){
-       activeUser={user:s.admin.user,fullName:"Sistem Yöneticisi",role:"admin"};isAdminSession=true;enter();$("loginPass").value="";return;
+       activeUser={user:s.admin.user,fullName:"Ana Yönetici",role:"Ana yönetici"};isAdminSession=true;isMainAdmin=true;enter();$("loginPass").value="";return;
      }
      const person=(s.users||[]).find(x=>x.user===u);
      if(!person || !person.salt || await hash(p,person.salt)!==person.hash){msg("Kullanıcı adı veya parola hatalı.");return}
-     activeUser=person;isAdminSession=false;enter();$("loginPass").value="";
+     activeUser=person;isAdminSession=person.role==="yonetici";isMainAdmin=false;enter();$("loginPass").value="";
    }catch(e){msg("Giriş doğrulanamadı.")}
  };
  $("showResetBtn").onclick=()=>{show("resetArea");$("resetUser").value=$("loginUser").value.trim()};
@@ -649,6 +669,25 @@ document.addEventListener("DOMContentLoaded",()=>{
    show("firstAdmin");
  };
  $("cancelResetBtn").onclick=()=>show("loginArea");
+ $("showRegisterBtn").onclick=()=>{const st=read();if(!st||!st.admin){$("authTitle").textContent="APATS – İlk Kurulum";show("firstAdmin");return}show("registerArea");$("regUser").value=$("loginUser").value.trim()};
+ $("cancelRegisterBtn").onclick=()=>show("loginArea");
+ $("registerBtn").onclick=async()=>{
+   const s=read();if(!s||!s.admin){show("firstAdmin");return}
+   const g=id=>$(id).value.trim();
+   const vals={fullName:g("regFullName"),rank:g("regRank"),registry:g("regRegistry"),duty:g("regDuty"),unit:g("regUnit"),email:g("regEmail"),phone:g("regPhone"),user:g("regUser"),role:"personel",status:"Aktif"};
+   const p=$("regPass").value,p2=$("regPass2").value;
+   if(!vals.fullName||!vals.rank||!vals.registry||!vals.duty||!vals.unit||!vals.email||!vals.user){msg("Ad soyad, rütbe, sicil, görev, birlik, e-posta ve kullanıcı adı zorunludur.");return}
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals.email)){msg("Geçerli bir e-posta adresi girin.");return}
+   if(p.length<10||p!==p2){msg("Parola en az 10 karakter olmalı ve tekrar alanıyla eşleşmeli.");return}
+   s.users=s.users||[];
+   if(vals.user===s.admin.user||s.users.some(x=>x.user===vals.user)||s.users.some(x=>x.registry===vals.registry)){msg("Bu kullanıcı adı veya sicil zaten kayıtlı.");return}
+   try{
+     vals.salt=b64(crypto.getRandomValues(new Uint8Array(16)));vals.hash=await hash(p,vals.salt);vals.created=new Date().toISOString();vals.selfRegistered=true;
+     s.users.push(vals);write(s);
+     ["regFullName","regRank","regRegistry","regDuty","regUnit","regEmail","regPhone","regUser","regPass","regPass2"].forEach(id=>$(id).value="");
+     show("loginArea");$("loginUser").value=vals.user;msg("Profiliniz personel yetkisiyle oluşturuldu. Şimdi giriş yapabilirsiniz.");
+   }catch(e){msg("Profil oluşturulamadı.")}
+ };
  $("sendResetBtn").onclick=()=>{
    const s=read(),u=$("resetUser").value.trim(),reason=$("resetReason").value.trim();
    if(!s||!u||!reason){msg("Kullanıcı adı ve açıklama zorunludur.");return}
@@ -664,7 +703,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    msg(approve?"Talep onaylandı. Kullanıcı için güvenli parola yenileme akışı sonraki geliştirme adımında bağlanacak.":"Talep reddedildi.");
  };
  $("backLoginBtn").onclick=()=>show("loginArea");
- $("logoutBtn").onclick=()=>{activeUser=null;isAdminSession=false;leave();};
+ $("logoutBtn").onclick=()=>{activeUser=null;isAdminSession=false;isMainAdmin=false;leave();};
  // Prototype: admin opens local request inbox from login by entering the reserved admin username
  $("loginUser").addEventListener("change",()=>{
    const s=read();if(s&&s.admin&&$("loginUser").value.trim()===s.admin.user){
@@ -678,17 +717,17 @@ document.addEventListener("DOMContentLoaded",()=>{
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function renderUsers(){
    const s=read(),box=$("apUserList");if(!s){box.textContent="Kayıt bulunamadı.";return}
-   box.innerHTML=(s.users||[]).length?(s.users||[]).map(x=>`<div class="apatsUser"><b>${esc(x.fullName)}</b> — ${esc(x.rank)}<div class="apatsMuted">Sicil: ${esc(x.registry)} · Birlik: ${esc(x.unit)} · Kullanıcı: ${esc(x.user)} · Rol: ${esc(x.role)}</div><button class="apatsSecondary" data-profile="${esc(x.user)}">Profili görüntüle</button></div>`).join(""):"Henüz personel hesabı oluşturulmadı.";
+   box.innerHTML=(s.users||[]).length?(s.users||[]).map(x=>`<div class="apatsUser"><b>${esc(x.fullName)}</b> — ${esc(x.rank)}<div class="apatsMuted">Sicil: ${esc(x.registry)} · Birlik: ${esc(x.unit)} · Kullanıcı: ${esc(x.user)} · Rol: ${esc(ROLE_TR[x.role]||x.role)}</div><button class="apatsSecondary" data-profile="${esc(x.user)}">Profili görüntüle</button>${isMainAdmin?(x.role==="yonetici"?`<button class="apatsSecondary" data-revoke="${esc(x.user)}">Yöneticiliği al</button>`:`<button class="apatsSecondary" data-grant="${esc(x.user)}">Yöneticilik ver</button>`):""}</div>`).join(""):"Henüz personel hesabı oluşturulmadı.";
  }
  function showMyProfile(){
    if(!activeUser)return;
    const x=activeUser;
    const fields=[["Adı soyadı","fullName"],["Rütbesi","rank"],["Sicil numarası","registry"],["Görevi","duty"],["Birliği","unit"],["Kayıtlı e-posta","email"],["Kayıtlı telefon","phone"],["Kullanıcı adı","user"],["Yetki seviyesi","role"],["Hesap durumu","status"]];
-   $("apProfileDetails").innerHTML=fields.map(([label,key])=>`<div class="apatsProfileRow"><span>${esc(label)}</span><span class="apatsProfileValue"><b>${esc(x[key]||(key==="status"?"Aktif":"Belirtilmedi"))}</b>${isAdminSession?`<button class="apatsEditBtn" title="${esc(label)} bilgisini düzelt" aria-label="${esc(label)} bilgisini düzelt" data-editfield="${key}">✎</button>`:""}</span></div>`).join("");
+   $("apProfileDetails").innerHTML=fields.map(([label,key])=>`<div class="apatsProfileRow"><span>${esc(label)}</span><span class="apatsProfileValue"><b>${esc(key==="role"?(ROLE_TR[x.role]||x.role||"Belirtilmedi"):(x[key]||(key==="status"?"Aktif":"Belirtilmedi")))}</b>${isAdminSession&&key!=="role"&&!(x.role==="yonetici"&&!isMainAdmin)&&x.user!==(read()||{admin:{}}).admin.user?`<button class="apatsEditBtn" title="${esc(label)} bilgisini düzelt" aria-label="${esc(label)} bilgisini düzelt" data-editfield="${key}">✎</button>`:""}</span></div>`).join("");
    $("apatsAdminTools").hidden=true;$("apatsProfile").hidden=false;
  }
  $("apProfileDetails").onclick=e=>{
-   const key=e.target.dataset.editfield;if(!key||!isAdminSession||!activeUser)return;
+   const key=e.target.dataset.editfield;if(!key||key==="role"||!isAdminSession||!activeUser)return;
    const labels={fullName:"Adı soyadı",rank:"Rütbesi",registry:"Sicil numarası",duty:"Görevi",unit:"Birliği",email:"Kayıtlı e-posta",phone:"Kayıtlı telefon",user:"Kullanıcı adı",role:"Yetki seviyesi",status:"Hesap durumu"};
    const updated=prompt(labels[key]+" bilgisini düzelt:",activeUser[key]||(key==="status"?"Aktif":""));
    if(updated===null)return;
@@ -739,6 +778,13 @@ Geçici Şifre: ${tempPass}
    }catch(e){$("apAdminMessage").textContent="Hesap oluşturulurken hata oluştu."}
  };
  $("apUserList").onclick=e=>{
+   const gu=e.target.dataset.grant,ru=e.target.dataset.revoke;
+   if((gu||ru)&&isMainAdmin){
+     const s=read(),x=(s.users||[]).find(v=>v.user===(gu||ru));if(!x)return;
+     if(gu){if(!confirm(x.fullName+" kişisine yöneticilik verilsin mi? Personel ekleyip profilleri düzenleyebilir."))return;x.prevRole=x.role!=="yonetici"?x.role:"personel";x.role="yonetici"}
+     else{if(!confirm(x.fullName+" kişisinin yöneticiliği alınsın mı?"))return;x.role=x.prevRole&&x.prevRole!=="yonetici"?x.prevRole:"personel";delete x.prevRole}
+     write(s);renderUsers();$("apAdminMessage").textContent=gu?x.fullName+" artık yönetici.":x.fullName+" artık yönetici değil.";return;
+   }
    const u=e.target.dataset.profile;if(!u||!isAdminSession)return;
    const s=read(),x=(s.users||[]).find(v=>v.user===u);if(!x)return;
    activeUser=x;showMyProfile();
@@ -990,6 +1036,7 @@ li{border-bottom-color:var(--bd)}
   if(bk){var d=document.createElement("details");d.className="apBk";d.innerHTML="<summary>Veri yedeği ve geri yükleme</summary>";bk.parentNode.insertBefore(d,bk);d.appendChild(bk)}
   var login=sling($("loginPass"),"neutral"),setup=sling($("setupPass"),"strength");
   sling($("setupPass2"),"plain");
+  sling($("regPass"),"strength");sling($("regPass2"),"plain");
   // Giriş: parola doğrulanırken sapan gerilir; hatalıysa fırlatılır, doğruysa halkaya dönüşür.
   var lb=$("loginBtn"),orig=lb.onclick;
   lb.onclick=function(){
@@ -1012,7 +1059,7 @@ li{border-bottom-color:var(--bd)}
    var r=so&&so();Promise.resolve(r).then(function(){if(!$("firstAdmin").hidden)shake(card)});
   };
   // Enter tuşu ile gönder
-  [["loginUser",lb],["loginPass",lb],["setupPass2",sb]].forEach(function(x){var el=$(x[0]);if(el)el.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();x[1].click()}})});
+  [["loginUser",lb],["loginPass",lb],["setupPass2",sb],["regPass2",$("registerBtn")]].forEach(function(x){var el=$(x[0]);if(el)el.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();x[1].click()}})});
  }
  function shake(c){c.classList.remove("apShake");void c.offsetWidth;c.classList.add("apShake")}
  function strength(v){
