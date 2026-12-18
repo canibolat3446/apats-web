@@ -529,11 +529,11 @@ baslik();ra();
    <label>Parola</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Parola">
    <button class="p" id="loginBtn">Giriş yap</button>
    <button id="showResetBtn">Parola sıfırlama talebi oluştur</button>
-   <button id="showRegisterBtn" hidden>Personel profili oluştur</button>
-   <button id="showCreateAdminBtn">Yönetici hesabı oluştur</button>
+   <button id="showRegisterBtn">Personel hesabı oluştur</button>
+   <button id="showCreateAdminBtn" hidden>Yönetici hesabı oluştur</button>
   </div>
   <div id="registerArea" hidden>
-   <h3>Personel profili oluştur</h3>
+   <h3>Personel hesabı oluştur</h3>
    <p class="mut" style="margin:0 0 8px">Profiliniz personel yetkisiyle açılır. Yöneticilik gerekiyorsa ana yönetici verir.</p>
    <label>Adı soyadı</label><input id="regFullName" autocomplete="name">
    <label>Rütbesi</label><input id="regRank">
@@ -614,7 +614,8 @@ document.addEventListener("DOMContentLoaded",()=>{
  function show(which){
    ["firstAdmin","loginArea","resetArea","adminArea","registerArea"].forEach(id=>$(id).hidden=id!==which);
    msg("");
-   const st=read(),hasAdmin=!!(st&&st.admin);$("showCreateAdminBtn").hidden=hasAdmin;$("showRegisterBtn").hidden=!hasAdmin;
+   // Girişte yalnızca "Personel hesabı oluştur" görünür; cihazda ana yönetici yoksa bu düğme önce ana yönetici kurulumunu açar.
+   $("showCreateAdminBtn").hidden=true;$("showRegisterBtn").hidden=false;
  }
  let activeUser=null, isAdminSession=false, isMainAdmin=false, shownUser=null;
  const ROLE_TR={personel:"Personel",amir:"Birim yetkilisi",goruntuleyici:"Görüntüleyici",yonetici:"Yönetici",admin:"Ana yönetici"};
