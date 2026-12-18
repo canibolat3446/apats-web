@@ -861,52 +861,56 @@ li{border-bottom-color:var(--bd)}
 </script>
 <!-- APATS giriş ekranı v3: cam kart + sapan animasyonu. Hatalı/zayıf parola sapanla fırlatılır, doğru parolada çizgi hedef halkasına dönüşür. -->
 <style id="apatsLogin3">
-#authGate{background:#080b12}
-#authGate .apBd{position:fixed;inset:0;filter:blur(16px) saturate(1.2);opacity:.7;transform:scale(1.06);pointer-events:none}
-.apBd i{position:absolute;border-radius:16px;display:block}
-.apBd .b1{left:0;top:0;width:100%;height:26%;border-radius:0;background:linear-gradient(135deg,#1b2a24,#24364b 55%,#3a2f5c)}
-.apBd .b2{left:8%;top:30%;width:40%;height:15%;background:#16492e}.apBd .b3{left:52%;top:30%;width:40%;height:15%;background:#3d3214}
-.apBd .b4{left:8%;top:49%;width:40%;height:15%;background:#45221d}.apBd .b5{left:52%;top:49%;width:40%;height:15%;background:#1c2029}
-.apBd .b6{left:8%;top:69%;width:84%;height:9%;background:#5a6285}.apBd .b7{left:8%;top:82%;width:55%;height:14%;background:#14171e}
-#authGate .authCard{position:relative;z-index:1;width:min(100%,380px);padding:26px 22px 20px;border-radius:22px;background:rgba(20,24,36,.62);border:1px solid rgba(160,170,220,.16);
- -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
+#authGate{background:#060b16;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+#authGate .apBd{position:fixed;inset:0;filter:blur(14px) saturate(1.2);opacity:.75;transform:scale(1.06);pointer-events:none}
+.apBd i{position:absolute;display:block;border-radius:16px}
+.apBd .b1{left:6%;top:5%;width:34px;height:34px;border-radius:50%;background:#c6e832}
+.apBd .b2{left:6%;top:14%;width:48%;height:26px;border-radius:8px;background:#2a3f63}
+.apBd .b3{left:6%;top:24%;width:88%;height:34%;background:linear-gradient(135deg,#1d74ff,#0b3a8a)}
+.apBd .b4{left:6%;top:66%;width:42%;height:28%;background:linear-gradient(180deg,#1f6fff 0 30%,#d2334a 30% 36%,#1f6fff 36% 70%,#d2334a 70% 76%,#1f6fff 76%)}
+.apBd .b5{left:52%;top:66%;width:42%;height:28%;background:linear-gradient(160deg,#2a7bff,#0e2f6b)}
+#authGate .authCard{position:relative;z-index:1;width:min(360px,100%);padding:26px 22px 22px;border-radius:22px;background:rgba(18,40,72,.55);border:1px solid rgba(140,190,255,.18);color:#e8f0ff;
+ -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
 .authCard.apShake{animation:apShake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes apShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
-.apBrand{display:flex;gap:14px;align-items:center;margin-bottom:18px}
-.apBrand .apLg{width:48px;height:48px;border-radius:13px;background:#eef0f5;display:grid;place-items:center;flex:none;box-shadow:0 6px 20px rgba(127,136,181,.3)}
-#authGate .apBrand h2{font-size:19px;font-weight:700;margin:0;letter-spacing:-.01em}
-#authGate .apBrand p{font-size:13px;margin:3px 0 0}
-#authGate .authCard h3{font-size:16px;margin:4px 0 12px}
-#authGate .authCard label{display:block;font-size:13px;color:#9aa0b2;margin:0 0 7px 2px}
-#authGate .authCard input:not([type=file]){display:block;width:100%;box-sizing:border-box;height:46px;border-radius:11px;padding:0 14px;margin:0 0 16px;font-size:16px;
- background:rgba(8,10,16,.6);border:1px solid rgba(160,170,220,.16);color:#eceef4;outline:none;transition:border-color .2s,box-shadow .2s,color .25s}
-#authGate .authCard input:not([type=file]):focus{border-color:rgba(140,150,210,.6);box-shadow:0 0 0 3px rgba(90,98,133,.3)}
-#authGate .authCard input::placeholder{color:#5f667c}
+.apBrand{display:flex;gap:14px;align-items:center;margin-bottom:24px}
+.apBrand .apLg{width:46px;height:46px;border-radius:13px;background:#c6e832;display:grid;place-items:center;flex:none;box-shadow:0 6px 20px rgba(198,232,50,.25)}
+#authGate .apBrand h2{font-size:19px;font-weight:650;margin:0;letter-spacing:-.01em;color:#e8f0ff}
+#authGate .apBrand p{font-size:13px;margin:3px 0 0;color:#8ea6c8}
+#authGate .authCard h3{font-size:16px;margin:0 0 14px;color:#e8f0ff}
+#authGate .authCard p{color:#8ea6c8}
+#authGate .authCard label{display:block;font-size:13px;color:#8ea6c8;margin:0 0 8px 2px}
+#authGate .authCard input:not([type=file]){display:block;width:100%;box-sizing:border-box;height:46px;border-radius:11px;padding:0 14px;margin:0 0 18px;font-size:16px;
+ background:rgba(8,22,44,.55);border:1px solid rgba(140,190,255,.16);color:#e8f0ff;outline:none;transition:border-color .2s,box-shadow .2s,color .25s}
+#authGate .authCard input:not([type=file]):focus{border-color:rgba(120,180,255,.55);box-shadow:0 0 0 3px rgba(58,141,255,.15)}
+#authGate .authCard input::placeholder{color:#5d7397}
 #authGate .authCard input.apHide{color:transparent !important;-webkit-text-fill-color:transparent !important}
-#authGate .authCard input:-webkit-autofill,#authGate .authCard input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 40px #0c0f17 inset;-webkit-text-fill-color:#eceef4;caret-color:#eceef4}
-.apPw{position:relative;margin:0 0 16px;transition:transform .12s}
-#authGate .apPw input:not([type=file]){margin:0;padding-right:46px;border-bottom-color:transparent}
+#authGate .authCard input:-webkit-autofill,#authGate .authCard input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 40px #0c1c36 inset;-webkit-text-fill-color:#e8f0ff;caret-color:#e8f0ff}
+.apPw{position:relative;margin:0 0 18px;transition:transform .12s}
+#authGate .apPw input:not([type=file]){margin:0;padding-right:44px;border-bottom-color:transparent}
 .apBand{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
 .apBand path{fill:none;stroke-width:2.2;stroke-linecap:round;transition:stroke .25s}
 .apBand circle{fill:none;transition:opacity .3s}
-#authGate .authCard .apEye{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;margin:0;padding:0;border:0;background:none;color:#9aa0b2;display:grid;place-items:center;border-radius:8px;z-index:2;cursor:pointer}
-#authGate .authCard .apEye:hover{color:#fff}
-.apHint{font-size:13px;color:#9aa0b2 !important;margin:-8px 0 14px 2px;min-height:18px;transition:color .25s}
-.apHint.bad{color:#ff7b6b !important}.apHint.mid{color:#f2b84f !important}.apHint.ok{color:#5fd08e !important}
-#authGate .authCard button.p{height:46px;border:0;border-radius:11px;margin:4px 0 6px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(180deg,#6d76a0,#525a7c);transition:transform .12s,filter .2s}
-#authGate .authCard button.p:hover{filter:brightness(1.08)}#authGate .authCard button.p:active{transform:scale(.98)}#authGate .authCard button.p:disabled{opacity:.6}
-#authGate .authCard button:not(.p):not(.apEye){background:none;border:0;color:#b8bed6;font-size:13.5px;padding:8px;margin:2px 0}
-#authGate .authCard button:not(.p):not(.apEye):hover{color:#fff;text-decoration:underline}
-#authMsg{font-size:13.5px;min-height:0;margin:0 0 10px}#authMsg:empty{margin:0}
+#authGate .authCard .apEye{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;margin:0;padding:0;border:0;background:none;color:#8ea6c8;display:grid;place-items:center;border-radius:8px;z-index:2;cursor:pointer}
+#authGate .authCard .apEye:hover{color:#e8f0ff}
+.apHint{font-size:13px;color:#8ea6c8 !important;margin:-4px 0 18px 2px;min-height:18px;transition:color .25s}
+.apHint.bad{color:#ff5a6a !important}.apHint.mid{color:#ffb547 !important}.apHint.ok{color:#c6e832 !important}
+#authGate .authCard button.p{width:100%;height:46px;border:0;border-radius:11px;margin:0;font-size:15px;font-weight:600;color:#10160a;background:linear-gradient(180deg,#c6e832,#9fbf12);transition:transform .12s,filter .2s}
+#authGate .authCard button.p:hover{filter:brightness(1.06)}#authGate .authCard button.p:active{transform:scale(.98)}#authGate .authCard button.p:disabled{opacity:.6}
+#authGate .authCard button:not(.p):not(.apEye){background:none;border:0;color:#8ea6c8;font-size:13px;padding:6px;margin:6px 0 0}
+#authGate .authCard button:not(.p):not(.apEye):hover{color:#e8f0ff}
+#authGate #loginArea>button:not(.p),#authGate #resetArea>button:not(.p),#authGate #adminArea>button:not(.p){color:#e8f0ff;font-weight:600}
+#authGate #loginArea>button.p+button{margin-top:18px}
+#authMsg{font-size:13px;min-height:0;margin:-8px 0 14px 2px;color:#ff5a6a}#authMsg:empty{margin:0}
 .authNotice{display:none}
-.apBk{margin-top:12px;padding-top:10px;border-top:1px solid rgba(160,170,220,.14);font-size:13.5px}
-.apBk summary{cursor:pointer;color:#9aa0b2;text-align:center;list-style:none;padding:4px}.apBk summary::-webkit-details-marker{display:none}
-.apBk[open] summary{color:#fff;margin-bottom:6px}
+.apBk{margin-top:14px;padding-top:12px;border-top:1px solid rgba(140,190,255,.14);font-size:13px}
+.apBk summary{cursor:pointer;color:#8ea6c8;text-align:center;list-style:none;padding:4px}.apBk summary::-webkit-details-marker{display:none}
+.apBk[open] summary{color:#e8f0ff;margin-bottom:6px}
 #authGate .apBk>div{margin:0 !important;padding:0 !important;border:0 !important}
 #authGate .apBk>div>b{display:none}
-#authGate .apBk button#apatsExportBackup{background:#1c2029 !important;border:1px solid #2f3442 !important;border-radius:10px;color:#e6e8ef !important;text-decoration:none !important}
-.apProj{position:absolute;left:0;top:0;z-index:5;pointer-events:none;white-space:nowrap;font:700 16px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#ff7b6b;
- padding:7px 11px;border-radius:9px;background:rgba(255,123,107,.14);border:1px solid rgba(255,123,107,.45);will-change:transform;letter-spacing:2px}
+#authGate .apBk button#apatsExportBackup{background:rgba(8,22,44,.55) !important;border:1px solid rgba(140,190,255,.16) !important;border-radius:11px;color:#e8f0ff !important;height:42px}
+.apProj{position:absolute;left:0;top:0;z-index:5;pointer-events:none;white-space:nowrap;font:600 16px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#ff5a6a;
+ padding:7px 11px;border-radius:9px;background:rgba(255,90,106,.12);border:1px solid rgba(255,90,106,.4);will-change:transform}
 @media (prefers-reduced-motion:reduce){.authCard.apShake{animation:none}}
 </style>
 <script>
@@ -922,11 +926,11 @@ li{border-bottom-color:var(--bd)}
   var card=gate.querySelector(".authCard");if(!card||card.dataset.ap3)return;card.dataset.ap3="1";
   // Bulanık uygulama önizlemesi (arka plan)
   var bd=document.createElement("div");bd.className="apBd";bd.setAttribute("aria-hidden","true");
-  bd.innerHTML='<i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="b5"></i><i class="b6"></i><i class="b7"></i>';
+  bd.innerHTML='<i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="b5"></i>';
   gate.insertBefore(bd,gate.firstChild);
   // Marka satırı: hedef logosu + başlık
   var br=document.createElement("div");br.className="apBrand";
-  br.innerHTML='<div class="apLg" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#5a6285" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#5a6285"/></svg></div><div></div>';
+  br.innerHTML='<div class="apLg" aria-hidden="true"><svg viewBox="0 0 26 26" width="26" height="26" fill="none" stroke="#10160a" stroke-width="2.4"><circle cx="13" cy="13" r="10"/><circle cx="13" cy="13" r="5.5"/><circle cx="13" cy="13" r="1.6" fill="#10160a" stroke="none"/></svg></div><div></div>';
   var t=$("authTitle"),st=$("authSubtitle");card.insertBefore(br,card.firstChild);br.lastChild.appendChild(t);if(st)br.lastChild.appendChild(st);
   // Uzun başlığı kısalt: "APATS – Yönetici / Personel Girişi" -> "APATS'a giriş"
   var fix=function(){var x=t.textContent;if(/Personel Girişi/.test(x))t.textContent="APATS'a giriş";if(st)st.textContent=/İlk Kurulum/.test(t.textContent)?"İlk yönetici hesabını oluşturun":"Yönetici ve personel girişi"};
@@ -935,7 +939,7 @@ li{border-bottom-color:var(--bd)}
   // Yedek bölümü katlanır olsun
   var bk=card.querySelector('div[style*="border-top"]');
   if(bk){var d=document.createElement("details");d.className="apBk";d.innerHTML="<summary>Veri yedeği ve geri yükleme</summary>";bk.parentNode.insertBefore(d,bk);d.appendChild(bk)}
-  var login=sling($("loginPass"),"neutral"),setup=sling($("setupPass"),"strength");
+  var login=sling($("loginPass"),"color"),setup=sling($("setupPass"),"strength");
   sling($("setupPass2"),"plain");
   // Giriş: parola doğrulanırken sapan gerilir; hatalıysa fırlatılır, doğruysa halkaya dönüşür.
   var lb=$("loginBtn"),orig=lb.onclick;
@@ -943,11 +947,11 @@ li{border-bottom-color:var(--bd)}
    if(login.busy)return;
    var pass=$("loginPass").value;
    if(!pass){orig&&orig();shake(card);$("loginPass").focus();return}
-   lb.disabled=true;login.pull();
+   lb.disabled=true;
    Promise.resolve(orig&&orig()).catch(function(){}).then(function(){
-    if(gate.hidden){gate.hidden=false;$("authMsg").textContent="";login.win(function(){lb.disabled=false})}
-    else if(!$("loginArea").hidden){login.fire(function(){lb.disabled=false;shake(card);$("loginPass").focus()})}
-    else{login.relax(function(){lb.disabled=false})}
+    if(gate.hidden){gate.hidden=false;$("authMsg").textContent="";login.say("ok","Parola doğru. İçeri giriyorsun…");login.win(function(){lb.disabled=false;login.say()})}
+    else if(!$("loginArea").hidden){$("authMsg").textContent="";login.pull();login.fire(function(){lb.disabled=false;login.say("bad","Hatalı parola sayfadan fırlatıldı. Tekrar dene.");shake(card);$("loginPass").focus()})}
+    else{lb.disabled=false}
    });
   };
   // İlk kurulum: kısa parola fırlatılır.
@@ -955,7 +959,7 @@ li{border-bottom-color:var(--bd)}
   sb.onclick=function(){
    if(setup.busy)return;
    var p=$("setupPass").value;
-   if(p&&p.length<10){sb.disabled=true;$("authMsg").textContent="";setup.pull();setup.fire(function(){sb.disabled=false;$("authMsg").textContent="Parola en az 10 karakter olmalı. Kısa parola fırlatıldı; daha uzun bir tane deneyin.";shake(card);$("setupPass").focus()});return}
+   if(p&&p.length<10){sb.disabled=true;$("authMsg").textContent="";setup.pull();setup.fire(function(){sb.disabled=false;setup.say("bad","Zayıf parola sayfadan fırlatıldı. En az 10 karakterlik bir tane dene.");shake(card);$("setupPass").focus()});return}
    var r=so&&so();Promise.resolve(r).then(function(){if(!$("firstAdmin").hidden)shake(card)});
   };
   // Enter tuşu ile gönder
@@ -967,7 +971,7 @@ li{border-bottom-color:var(--bd)}
   var k=[/[a-zğüşıöç]/,/[A-ZĞÜŞİÖÇ]/,/\d/,/[^\w\sğüşıöçĞÜŞİÖÇ]/].filter(function(r){return r.test(v)}).length;
   return v.length>=15||(v.length>=12&&k>=3)?3:2;
  }
- var COL=["rgba(160,170,220,.35)","#ff7b6b","#f2b84f","#5fd08e"];
+ var COL=["rgba(140,190,255,.35)","#ff5a6a","#ffb547","#c6e832"];
  function sling(inp,mode){
   if(!inp)return null;
   var wrap=document.createElement("div");wrap.className="apPw";inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(inp);
@@ -980,7 +984,7 @@ li{border-bottom-color:var(--bd)}
   var path=document.createElementNS(NS,"path"),c1=document.createElementNS(NS,"circle"),c2=document.createElementNS(NS,"circle");
   svg.appendChild(path);svg.appendChild(c1);svg.appendChild(c2);wrap.appendChild(svg);
   var hint=null;
-  if(mode==="strength"){hint=document.createElement("p");hint.className="apHint";wrap.after(hint)}
+  hint=document.createElement("p");hint.className="apHint";wrap.after(hint);
   var N=64,W=0,H=0,R=0,pull={x:0,y:0},curl=0,base=null,S={busy:false};
   function measure(){var r=wrap.getBoundingClientRect();W=r.width;H=r.height;R=Math.max(10,(W-24)/(2*Math.PI))}
   function draw(){
@@ -990,13 +994,12 @@ li{border-bottom-color:var(--bd)}
     var dl=(.5-Math.abs(t-.5))*.9,p=ease(clamp((curl-dl)/(1-.45),0,1)),a=Math.PI/2+2*Math.PI*t;
     pts.push((lx+(cx+R*Math.cos(a)-lx)*p).toFixed(1)+","+(ly+(cy+R*Math.sin(a)-ly)*p).toFixed(1))}
    path.setAttribute("d","M"+pts.join(" L"));
-   // Halka tamamlanınca hedef iç halkası ve merkez noktası belirir
-   var k=clamp((curl-.85)/.15,0,1);
-   [[c1,R*.55,2],[c2,R*.14,0]].forEach(function(q){q[0].setAttribute("cx",cx);q[0].setAttribute("cy",cy);q[0].setAttribute("r",q[1]);q[0].setAttribute("stroke",COL[3]);q[0].setAttribute("stroke-width",q[2]||0);q[0].style.fill=q[2]?"none":COL[3];q[0].style.opacity=k});
   }
-  function color(){var s=mode==="strength"?strength(inp.value):0;path.style.stroke=S.col||COL[s];
-   if(hint){hint.className="apHint"+(s===1?" bad":s===2?" mid":s===3?" ok":"");
-    hint.textContent=!inp.value?"En az 10 karakter; örneğin 3 kelime.":s===3?"Güçlü görünüyor.":s===2?"Kabul edilir. Biraz daha uzatırsan daha güçlü olur.":"Bu parola fırlatılmaya çok yakın…"}}
+  function color(){var s=mode!=="neutral"?strength(inp.value):0;path.style.stroke=S.col||COL[s];
+   if(mode==="strength"){hint.className="apHint"+(s===1?" bad":s===2?" mid":s===3?" ok":"");
+    hint.textContent=!inp.value?"En az 10 karakter, örneğin 3 kelime.":s===3?"Güçlü görünüyor. Hadi bakalım.":s===2?"Az kaldı, biraz daha uzat.":"Bu parola fırlatılmaya çok yakın…"}
+   else{hint.className="apHint";hint.textContent="Kullanıcı adın ve parolanla giriş yap."}}
+  S.say=function(c,t){if(!c){color();return}hint.className="apHint "+c;hint.textContent=t};
   inp.addEventListener("input",function(){S.col=null;color()});
   addEventListener("resize",function(){measure();draw()});
   var proj=null,phase=null,t0=0,MAXY=74,MAXX=0,PULL=reduce?1:520,result=null,done=null,spr=null;
@@ -1023,7 +1026,7 @@ li{border-bottom-color:var(--bd)}
   S.pull=function(){
    S.busy=true;measure();result=null;wrap.style.zIndex="6";
    proj=document.createElement("div");proj.className="apProj";proj.style.opacity="1";
-   proj.textContent=inp.type==="text"?inp.value:new Array(Math.min(inp.value.length,14)+1).join("•");
+   proj.textContent=inp.value;
    wrap.appendChild(proj);
    var pr=proj.getBoundingClientRect(),wr=wrap.getBoundingClientRect();
    base={x:W/2-pr.width/2,y:H-pr.height/2,top:Math.max(0,wr.top)};
@@ -1036,17 +1039,15 @@ li{border-bottom-color:var(--bd)}
   };
   S.relax=function(cb){result="relax";done=function(){inp.classList.remove("apHide");S.busy=false;cb&&cb()}};
   S.win=function(cb){
-   result="relax";S.col=COL[3];color();
-   done=function(){
-    var c0=performance.now(),CU=reduce?1:900;
-    (function f(now){curl=clamp((now-c0)/CU,0,1);draw();if(curl<1)raf(f);else setTimeout(reveal,reduce?0:220)})(c0);
-   };
+   S.busy=true;measure();inp.classList.add("apHide");S.col=COL[3];path.style.stroke=COL[3];
+   var c0=performance.now(),CU=reduce?1:900;
+   (function f(now){curl=clamp((now-c0)/CU,0,1);draw();if(curl<1)raf(f);else setTimeout(reveal,reduce?0:180)})(c0);
    function reveal(){
     var wr=wrap.getBoundingClientRect(),gr=gate.getBoundingClientRect(),cx=wr.left-gr.left+W/2,cy=wr.top-gr.top+H-1-R,mx=Math.hypot(Math.max(cx,gr.width-cx),Math.max(cy,gr.height-cy)),D=reduce?1:750,r0=performance.now();
-    (function f(now){var k=clamp((now-r0)/D,0,1),e=1-Math.pow(1-k,3),r=R*.55+(mx-R*.55)*e;
+    (function f(now){var k=clamp((now-r0)/D,0,1),e=1-Math.pow(1-k,3),r=R+(mx-R)*e;
      var m="radial-gradient(circle at "+cx+"px "+cy+"px, transparent "+r+"px, #000 "+(r+1)+"px)";
      gate.style.webkitMaskImage=m;gate.style.maskImage=m;
-     if(k<1)raf(f);else{gate.hidden=true;gate.style.webkitMaskImage=gate.style.maskImage="";curl=0;S.col=null;inp.classList.remove("apHide");color();draw();S.busy=false;cb&&cb()}})(r0);
+     if(k<1)raf(f);else{gate.hidden=true;gate.style.webkitMaskImage=gate.style.maskImage="";curl=0;S.col=null;inp.classList.remove("apHide");draw();S.busy=false;cb&&cb()}})(r0);
    }
   };
   color();
