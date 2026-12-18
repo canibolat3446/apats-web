@@ -397,24 +397,52 @@ for(let y=c;y<d;y++)for(let x=a;x<b;x++)if(g[y*W+x]>tb)m[y*W+x]=1;
 const r=Math.max(1,Math.min(Math.round(.1*s),Math.floor((dpx-1)/2)));
 return comps(erode(m,W,H,r),W,H).map(q=>{const ww=q.x1-q.x0+1+2*r,hh=q.y1-q.y0+1+2*r;return{x:q.cx,y:q.cy,w:ww,h:hh,sc:q.n/((q.x1-q.x0+1)*(q.y1-q.y0+1))*Math.min(ww,hh)/Math.max(ww,hh)-.3*Math.abs(Math.log(Math.max(ww,hh)/dpx))}}).filter(q=>q.w>=.35*dpx&&q.w<=2.2*dpx&&q.h>=.35*dpx&&q.h<=2.2*dpx&&q.sc>.2)}
 function otomatik(){msg("Görüntü inceleniyor...");setTimeout(()=>{try{oto()}catch(e){pts=[];blk=null;autoSh=false;draw();msg("Otomatik tespit başarısız oldu; noktaları elle işaretleyin.")}},30)}
-function oto(){const C=db.cfg,{g,W,H,k}=gri(),T=otsu(g),m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=g[i]<=T?1:0;
-const r1=Math.max(2,Math.round(W/200));
-const B=comps(erode(m,W,H,r1),W,H).filter(c=>c.n>=W*H*0.002&&c.n/((c.x1-c.x0+1)*(c.y1-c.y0+1))>=0.7).sort((a,b)=>b.n-a.n)[0];
+/* Işık düzeltme: kâğıdın beyaz seviyesini bloklardan ölçüp (2. derece yüzey) gölge ve parlama farkını giderir. */
+function isikDuz(g,W,H){const B=Math.max(16,Math.round(Math.max(W,H)/14)),S=[];let mx=0;
+for(let by=0;by<H;by+=B)for(let bx=0;bx<W;bx+=B){const h=new Uint32Array(256);let n=0;for(let y=by;y<Math.min(H,by+B);y+=2)for(let x=bx;x<Math.min(W,bx+B);x+=2){h[g[y*W+x]]++;n++}
+let a=0,v=255;for(let i=255;i>=0;i--){a+=h[i];if(a>=n*.1){v=i;break}}S.push([(bx+B/2)/W,(by+B/2)/H,v]);if(v>mx)mx=v}
+const P=S.filter(q=>q[2]>=.55*mx);if(P.length<8)return g;
+const f=(x,y)=>[1,x,y,x*x,y*y,x*y],A=Array.from({length:6},()=>new Float64Array(7));
+P.forEach(([x,y,v])=>{const r=f(x,y);for(let i=0;i<6;i++){for(let j=0;j<6;j++)A[i][j]+=r[i]*r[j];A[i][6]+=r[i]*v}});
+for(let i=0;i<6;i++){let p=i;for(let j=i+1;j<6;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;[A[i],A[p]]=[A[p],A[i]];if(Math.abs(A[i][i])<1e-9)return g;
+for(let j=0;j<6;j++)if(j!==i){const t=A[j][i]/A[i][i];for(let k=i;k<7;k++)A[j][k]-=t*A[i][k]}}
+const c=A.map((r,i)=>r[6]/r[i]),o=new Uint8Array(W*H);
+for(let y=0;y<H;y++){const yy=y/H;for(let x=0;x<W;x++){const xx=x/W,wv=Math.max(40,c[0]+c[1]*xx+c[2]*yy+c[3]*xx*xx+c[4]*yy*yy+c[5]*xx*yy);o[y*W+x]=Math.min(255,g[y*W+x]*220/wv)}}return o}
+function genis(m,W,H,r){const o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=m[i]?0:1;const e=erode(o,W,H,r);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;o[i]=(y<r||y>=H-r||x<r||x>=W-r)?m[i]:(e[i]?0:1)}return o}
+/* Yerel karşıtlık: çevresine göre belirgin koyu lekeler (beyaz kâğıttaki mermi delikleri). */
+function koyuLeke(g,W,H,R,D,ex){const S=new Float64Array((W+1)*(H+1)),N=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let row=0,rn=0;for(let x=0;x<W;x++){const i=y*W+x,u=ex&&ex[i]?0:1;row+=g[i]*u;rn+=u;S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+row;N[(y+1)*(W+1)+x+1]=N[y*(W+1)+x+1]+rn}}
+const m=new Uint8Array(W*H),q=(A,a,b,c,d)=>A[b*(W+1)+d]-A[a*(W+1)+d]-A[b*(W+1)+c]+A[a*(W+1)+c];for(let y=0;y<H;y++){const a=Math.max(0,y-R),b=Math.min(H,y+R+1);for(let x=0;x<W;x++){const c=Math.max(0,x-R),d=Math.min(W,x+R+1),n=q(N,a,b,c,d);if(n<4)continue;if(g[y*W+x]<q(S,a,b,c,d)/n-D)m[y*W+x]=1}}return m}
+function adaylar(m,W,H,r,dpx){return comps(r?erode(m,W,H,r):m,W,H).map(c=>{const ww=c.x1-c.x0+1+2*r,hh=c.y1-c.y0+1+2*r;return{x:c.cx,y:c.cy,w:ww,h:hh,sc:c.n/((c.x1-c.x0+1)*(c.y1-c.y0+1))*Math.min(ww,hh)/Math.max(ww,hh)-.3*Math.abs(Math.log(Math.max(ww,hh)/dpx))}}).filter(c=>c.w>=.35*dpx&&c.w<=2.2*dpx&&c.h>=.35*dpx&&c.h<=2.2*dpx&&c.sc>.2)}
+/* Siyah bölgenin kenarına denk gelen delikler: dikdörtgenin dışına taşan koyu çıkıntılar. */
+function kenarDelik(m,W,H,x0,y0,x1,y1,dpx,s){const R=dpx/2,bd=Math.ceil(dpx*1.2),o=new Uint8Array(W*H);
+for(let y=Math.max(0,Math.floor(y0-bd));y<Math.min(H,y1+bd);y++)for(let x=Math.max(0,Math.floor(x0-bd));x<Math.min(W,x1+bd);x++){const i=y*W+x;if(m[i]&&(x<x0||x>=x1||y<y0||y>=y1))o[i]=1}
+const ax=(x0+x1)/2;return comps(o,W,H).map(c=>{const L=c.x0>=x1-1?"r":c.x1<=x0?"l":c.y1<=y0?"t":c.y0>=y1-1?"b":"";if(!L)return null;
+const h=L==="r"?c.x1-x1+1:L==="l"?x0-c.x0:L==="t"?y0-c.y0:c.y1-y1+1,ch=L==="r"||L==="l"?c.y1-c.y0+1:c.x1-c.x0+1;
+if(ch<.6*dpx||ch>2.3*dpx||h<.2*dpx||h>1.3*dpx||c.n<.15*Math.PI*R*R)return null;
+if(L==="b"&&Math.abs(c.cx-ax)<.3*s&&ch>.7*s&&ch<1.6*s)return null;
+const off=h-R;let x=c.cx,y=c.cy;if(L==="r"){x=x1+off;y=(c.y0+c.y1)/2}else if(L==="l"){x=x0-off;y=(c.y0+c.y1)/2}else if(L==="t"){y=y0-off;x=(c.x0+c.x1)/2}else{y=y1+off;x=(c.x0+c.x1)/2}
+return{x,y,w:ch,h:ch,sc:.45-.3*Math.abs(Math.log(ch/dpx))}}).filter(Boolean)}
+function oto(){const C=db.cfg,K=cf(),G=gri(),{W,H,k}=G,g=isikDuz(G.g,W,H),T=otsu(g),m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=g[i]<=T?1:0;
+const r1=Math.max(2,Math.round(W/200)),mc=erode(genis(m,W,H,r1),W,H,r1),ar=C.h/C.w;
+const B=comps(erode(mc,W,H,r1),W,H).filter(c=>{const bw=c.x1-c.x0+1,bh=c.y1-c.y0+1;return c.n>=W*H*0.002&&c.n/(bw*bh)>=0.55&&bh/bw>ar/2.2&&bh/bw<ar*2.2&&c.x0>2*r1&&c.y0>2*r1&&c.x1<W-1-2*r1&&c.y1<H-1-2*r1}).sort((a,b)=>b.n-a.n)[0];
 if(!B){msg("Siyah bölge otomatik bulunamadı. Kalibrasyon noktalarını elle işaretleyin; kâğıdı tam çerçevede ve düz çekin.");return}
-const x0=B.x0-r1,x1=B.x1+r1,y0=B.y0-r1,y1=B.y1+r1,bw=x1-x0,bh=y1-y0,s=bw/C.w;
+/* Kenarları satır/sütun doluluğuyla belirle: alttaki gri daire veya ızgara çizgileri sınırı kaydırmasın. */
+let X0=B.x0-r1,X1=B.x1+r1,Y0=B.y0-r1,Y1=B.y1+r1;const fr=(a0,a1,b0,b1,row)=>{let n=0;for(let i=b0;i<=b1;i++)n+=row?mc[a0*W+i]:mc[i*W+a0];return n/(b1-b0+1)};
+{const ry=[];for(let y=Math.max(0,Y0);y<=Math.min(H-1,Y1);y++)if(fr(y,0,Math.max(0,X0),Math.min(W-1,X1),1)>.4)ry.push(y);if(ry.length>4){Y0=ry[0];Y1=ry[ry.length-1]}
+const rx=[];for(let x=Math.max(0,X0);x<=Math.min(W-1,X1);x++)if(fr(x,0,Y0,Y1,0)>.4)rx.push(x);if(rx.length>4){X0=rx[0];X1=rx[rx.length-1]}}
+const x0=X0,x1=X1+1,y0=Y0,y1=Y1+1,bw=x1-x0,bh=y1-y0,s=bw/C.w;
 pts=[[(x0+x1)/2*k,y1*k],[x0*k,y0*k],[x1*k,y0*k]];blk=[x0*k,y0*k,bw*k,bh*k];
 const w=Math.abs((bh/bw)/(C.h/C.w)-1)>0.3?" Uyarı: siyah bölgenin oranı Ayarlar’daki ölçüyle uyuşmuyor; ölçüleri kontrol edin.":"";
-const dpx=0.56*s;if(dpx<3){draw();msg("Görüntü çözünürlüğü düşük; mermi girişlerini elle işaretleyin."+w);return}
-const m2=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m2[i]=g[i]<T*1.1?1:0;
-const r2=Math.max(1,Math.min(Math.round(.12*s),Math.floor((dpx-1)/2))),mg=8*s;
-const hs=comps(erode(m2,W,H,r2),W,H).map(c=>{const ww=c.x1-c.x0+1+2*r2,hh=c.y1-c.y0+1+2*r2;return{x:c.cx,y:c.cy,w:ww,h:hh,sc:c.n/((c.x1-c.x0+1)*(c.y1-c.y0+1))*Math.min(ww,hh)/Math.max(ww,hh)-.3*Math.abs(Math.log(Math.max(ww,hh)/dpx))}})
-.filter(c=>c.x>x0-mg&&c.x<x1+mg&&c.y>y0-mg&&c.y<y1+mg&&!(c.x>x0-2*r2&&c.x<x1+2*r2&&c.y>y0-2*r2&&c.y<y1+2*r2)&&c.w>=.35*dpx&&c.w<=2.2*dpx&&c.h>=.35*dpx&&c.h<=2.2*dpx&&c.sc>.2)
-;
-hs.push(...parlak(g,W,H,x0,y0,x1,y1,r1,s,dpx,T));hs.sort((a,b)=>b.sc-a.sc);hs.length=Math.min(3,hs.length);
-hs.forEach(h=>pts.push([h.x*k,h.y*k]));autoSh=true;
-if(hs.length===3){draw();$("#cf").hidden=false;msg("Siyah bölge otomatik bulundu."+w)}
-else if(hs.length===2){draw();$("#d2").hidden=true;$("#dp").hidden=false;msg("Siyah bölge otomatik bulundu."+w)}
-else{pts=pts.slice(0,3);autoSh=false;draw();msg("Mermi girişi otomatik tespit edilemedi. Üç mermi girişini ateş sırasına göre işaretleyin."+w)}}
+const dpx=(K.tf==="76"?0.762:0.56)*s;if(dpx<3){draw();msg("Görüntü çözünürlüğü düşük; mermi girişlerini elle işaretleyin."+w);return}
+const r2=Math.max(1,Math.min(Math.round(.12*s),Math.floor((dpx-1)/2))),mg=8*s,ins=(c,p)=>c.x>x0-p&&c.x<x1+p&&c.y>y0-p&&c.y<y1+p&&mc[Math.round(c.y)*W+Math.round(c.x)];
+const m2=koyuLeke(g,W,H,Math.round(2.5*dpx),Math.max(25,.18*(255-T)),mc);
+const hs=adaylar(m2,W,H,r2,dpx).filter(c=>c.x>x0-mg&&c.x<x1+mg&&c.y>y0-mg&&c.y<y1+mg&&!ins(c,2*r2));
+hs.push(...parlak(g,W,H,x0,y0,x1,y1,r1,s,dpx,T));
+hs.push(...kenarDelik(m,W,H,x0,y0,x1,y1,dpx,s));hs.sort((a,b)=>b.sc-a.sc);const sec=[];for(const h of hs){if(sec.every(q=>Math.hypot(q.x-h.x,q.y-h.y)>.5*dpx))sec.push(h);if(sec.length===3)break}
+sec.forEach(h=>pts.push([h.x*k,h.y*k]));
+if(sec.length===3){autoSh=true;draw();$("#cf").hidden=false;msg("Siyah bölge ve 3 mermi girişi otomatik bulundu. İşaretleri kontrol edin."+w)}
+else if(sec.length===2){autoSh=true;draw();$("#d2").hidden=true;$("#dp").hidden=false;msg("Siyah bölge otomatik bulundu, 2 mermi girişi bulundu."+w)}
+else{autoSh=false;draw();msg((sec.length?"1 mermi girişi otomatik bulundu. Kalan girişlere dokunarak işaretleyin.":"Mermi girişi otomatik tespit edilemedi. Üç mermi girişini ateş sırasına göre işaretleyin.")+w)}}
 $("#cy").onclick=()=>{$("#cf").hidden=true;run(pts.slice(3),false)};
 $("#cn").onclick=()=>{$("#cf").hidden=true;pts=pts.slice(0,3);autoSh=false;draw();msg("Mermi girişlerini ateş sırasına göre dokunarak işaretleyin.")};
 function run(sh,d){const[o,l,r]=pts,C=db.cfg,s=Math.hypot(r[0]-l[0],r[1]-l[1])/C.w;
@@ -857,205 +885,6 @@ li{border-bottom-color:var(--bd)}
  var g=document.getElementById("authGate");
  if(g)new MutationObserver(function(){if(!g.hidden)g.scrollTop=0}).observe(g,{attributes:true,attributeFilter:["hidden"]});
  go("h");
-})();
-</script>
-<!-- APATS giriş ekranı v3: cam kart + sapan animasyonu. Hatalı/zayıf parola sapanla fırlatılır, doğru parolada çizgi hedef halkasına dönüşür. -->
-<style id="apatsLogin3">
-#authGate{background:#080b12}
-#authGate .apBd{position:fixed;inset:0;filter:blur(16px) saturate(1.2);opacity:.7;transform:scale(1.06);pointer-events:none}
-.apBd i{position:absolute;border-radius:16px;display:block}
-.apBd .b1{left:0;top:0;width:100%;height:26%;border-radius:0;background:linear-gradient(135deg,#1b2a24,#24364b 55%,#3a2f5c)}
-.apBd .b2{left:8%;top:30%;width:40%;height:15%;background:#16492e}.apBd .b3{left:52%;top:30%;width:40%;height:15%;background:#3d3214}
-.apBd .b4{left:8%;top:49%;width:40%;height:15%;background:#45221d}.apBd .b5{left:52%;top:49%;width:40%;height:15%;background:#1c2029}
-.apBd .b6{left:8%;top:69%;width:84%;height:9%;background:#5a6285}.apBd .b7{left:8%;top:82%;width:55%;height:14%;background:#14171e}
-#authGate .authCard{position:relative;z-index:1;width:min(100%,380px);padding:26px 22px 20px;border-radius:22px;background:rgba(20,24,36,.62);border:1px solid rgba(160,170,220,.16);
- -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
-.authCard.apShake{animation:apShake .45s cubic-bezier(.36,.07,.19,.97)}
-@keyframes apShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
-.apBrand{display:flex;gap:14px;align-items:center;margin-bottom:18px}
-.apBrand .apLg{width:48px;height:48px;border-radius:13px;background:#eef0f5;display:grid;place-items:center;flex:none;box-shadow:0 6px 20px rgba(127,136,181,.3)}
-#authGate .apBrand h2{font-size:19px;font-weight:700;margin:0;letter-spacing:-.01em}
-#authGate .apBrand p{font-size:13px;margin:3px 0 0}
-#authGate .authCard h3{font-size:16px;margin:4px 0 12px}
-#authGate .authCard label{display:block;font-size:13px;color:#9aa0b2;margin:0 0 7px 2px}
-#authGate .authCard input:not([type=file]){display:block;width:100%;box-sizing:border-box;height:46px;border-radius:11px;padding:0 14px;margin:0 0 16px;font-size:16px;
- background:rgba(8,10,16,.6);border:1px solid rgba(160,170,220,.16);color:#eceef4;outline:none;transition:border-color .2s,box-shadow .2s,color .25s}
-#authGate .authCard input:not([type=file]):focus{border-color:rgba(140,150,210,.6);box-shadow:0 0 0 3px rgba(90,98,133,.3)}
-#authGate .authCard input::placeholder{color:#5f667c}
-#authGate .authCard input.apHide{color:transparent !important;-webkit-text-fill-color:transparent !important}
-#authGate .authCard input:-webkit-autofill,#authGate .authCard input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 40px #0c0f17 inset;-webkit-text-fill-color:#eceef4;caret-color:#eceef4}
-.apPw{position:relative;margin:0 0 16px;transition:transform .12s}
-#authGate .apPw input:not([type=file]){margin:0;padding-right:46px;border-bottom-color:transparent}
-.apBand{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
-.apBand path{fill:none;stroke-width:2.2;stroke-linecap:round;transition:stroke .25s}
-.apBand circle{fill:none;transition:opacity .3s}
-#authGate .authCard .apEye{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;margin:0;padding:0;border:0;background:none;color:#9aa0b2;display:grid;place-items:center;border-radius:8px;z-index:2;cursor:pointer}
-#authGate .authCard .apEye:hover{color:#fff}
-.apHint{font-size:13px;color:#9aa0b2 !important;margin:-8px 0 14px 2px;min-height:18px;transition:color .25s}
-.apHint.bad{color:#ff7b6b !important}.apHint.mid{color:#f2b84f !important}.apHint.ok{color:#5fd08e !important}
-#authGate .authCard button.p{height:46px;border:0;border-radius:11px;margin:4px 0 6px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(180deg,#6d76a0,#525a7c);transition:transform .12s,filter .2s}
-#authGate .authCard button.p:hover{filter:brightness(1.08)}#authGate .authCard button.p:active{transform:scale(.98)}#authGate .authCard button.p:disabled{opacity:.6}
-#authGate .authCard button:not(.p):not(.apEye){background:none;border:0;color:#b8bed6;font-size:13.5px;padding:8px;margin:2px 0}
-#authGate .authCard button:not(.p):not(.apEye):hover{color:#fff;text-decoration:underline}
-#authMsg{font-size:13.5px;min-height:0;margin:0 0 10px}#authMsg:empty{margin:0}
-.authNotice{display:none}
-.apBk{margin-top:12px;padding-top:10px;border-top:1px solid rgba(160,170,220,.14);font-size:13.5px}
-.apBk summary{cursor:pointer;color:#9aa0b2;text-align:center;list-style:none;padding:4px}.apBk summary::-webkit-details-marker{display:none}
-.apBk[open] summary{color:#fff;margin-bottom:6px}
-#authGate .apBk>div{margin:0 !important;padding:0 !important;border:0 !important}
-#authGate .apBk>div>b{display:none}
-#authGate .apBk button#apatsExportBackup{background:#1c2029 !important;border:1px solid #2f3442 !important;border-radius:10px;color:#e6e8ef !important;text-decoration:none !important}
-.apProj{position:absolute;left:0;top:0;z-index:5;pointer-events:none;white-space:nowrap;font:700 16px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#ff7b6b;
- padding:7px 11px;border-radius:9px;background:rgba(255,123,107,.14);border:1px solid rgba(255,123,107,.45);will-change:transform;letter-spacing:2px}
-@media (prefers-reduced-motion:reduce){.authCard.apShake{animation:none}}
-</style>
-<script>
-(function(){
- var gate=document.getElementById("authGate");if(!gate)return;
- var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
- var NS="http://www.w3.org/2000/svg";
- var clamp=function(v,a,b){return Math.min(b,Math.max(a,v))};
- var ease=function(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
- var raf=function(f){return requestAnimationFrame(f)};
- function $(id){return document.getElementById(id)}
- function init(){
-  var card=gate.querySelector(".authCard");if(!card||card.dataset.ap3)return;card.dataset.ap3="1";
-  // Bulanık uygulama önizlemesi (arka plan)
-  var bd=document.createElement("div");bd.className="apBd";bd.setAttribute("aria-hidden","true");
-  bd.innerHTML='<i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="b5"></i><i class="b6"></i><i class="b7"></i>';
-  gate.insertBefore(bd,gate.firstChild);
-  // Marka satırı: hedef logosu + başlık
-  var br=document.createElement("div");br.className="apBrand";
-  br.innerHTML='<div class="apLg" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#5a6285" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#5a6285"/></svg></div><div></div>';
-  var t=$("authTitle"),st=$("authSubtitle");card.insertBefore(br,card.firstChild);br.lastChild.appendChild(t);if(st)br.lastChild.appendChild(st);
-  // Uzun başlığı kısalt: "APATS – Yönetici / Personel Girişi" -> "APATS'a giriş"
-  var fix=function(){var x=t.textContent;if(/Personel Girişi/.test(x))t.textContent="APATS'a giriş";if(st)st.textContent=/İlk Kurulum/.test(t.textContent)?"İlk yönetici hesabını oluşturun":"Yönetici ve personel girişi"};
-  fix();new MutationObserver(fix).observe(t,{childList:true,characterData:true,subtree:true});
-  new MutationObserver(function(){if(!gate.hidden&&!$("loginArea").hidden&&/oluşturuldu/.test(t.textContent))t.textContent="APATS'a giriş"}).observe(gate,{attributes:true,attributeFilter:["hidden"]});
-  // Yedek bölümü katlanır olsun
-  var bk=card.querySelector('div[style*="border-top"]');
-  if(bk){var d=document.createElement("details");d.className="apBk";d.innerHTML="<summary>Veri yedeği ve geri yükleme</summary>";bk.parentNode.insertBefore(d,bk);d.appendChild(bk)}
-  var login=sling($("loginPass"),"neutral"),setup=sling($("setupPass"),"strength");
-  sling($("setupPass2"),"plain");
-  // Giriş: parola doğrulanırken sapan gerilir; hatalıysa fırlatılır, doğruysa halkaya dönüşür.
-  var lb=$("loginBtn"),orig=lb.onclick;
-  lb.onclick=function(){
-   if(login.busy)return;
-   var pass=$("loginPass").value;
-   if(!pass){orig&&orig();shake(card);$("loginPass").focus();return}
-   lb.disabled=true;login.pull();
-   Promise.resolve(orig&&orig()).catch(function(){}).then(function(){
-    if(gate.hidden){gate.hidden=false;$("authMsg").textContent="";login.win(function(){lb.disabled=false})}
-    else if(!$("loginArea").hidden){login.fire(function(){lb.disabled=false;shake(card);$("loginPass").focus()})}
-    else{login.relax(function(){lb.disabled=false})}
-   });
-  };
-  // İlk kurulum: kısa parola fırlatılır.
-  var sb=$("setupBtn"),so=sb.onclick;
-  sb.onclick=function(){
-   if(setup.busy)return;
-   var p=$("setupPass").value;
-   if(p&&p.length<10){sb.disabled=true;$("authMsg").textContent="";setup.pull();setup.fire(function(){sb.disabled=false;$("authMsg").textContent="Parola en az 10 karakter olmalı. Kısa parola fırlatıldı; daha uzun bir tane deneyin.";shake(card);$("setupPass").focus()});return}
-   var r=so&&so();Promise.resolve(r).then(function(){if(!$("firstAdmin").hidden)shake(card)});
-  };
-  // Enter tuşu ile gönder
-  [["loginUser",lb],["loginPass",lb],["setupPass2",sb]].forEach(function(x){var el=$(x[0]);if(el)el.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();x[1].click()}})});
- }
- function shake(c){c.classList.remove("apShake");void c.offsetWidth;c.classList.add("apShake")}
- function strength(v){
-  if(!v)return 0;if(v.length<10)return 1;
-  var k=[/[a-zğüşıöç]/,/[A-ZĞÜŞİÖÇ]/,/\d/,/[^\w\sğüşıöçĞÜŞİÖÇ]/].filter(function(r){return r.test(v)}).length;
-  return v.length>=15||(v.length>=12&&k>=3)?3:2;
- }
- var COL=["rgba(160,170,220,.35)","#ff7b6b","#f2b84f","#5fd08e"];
- function sling(inp,mode){
-  if(!inp)return null;
-  var wrap=document.createElement("div");wrap.className="apPw";inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(inp);
-  var eye=document.createElement("button");eye.type="button";eye.className="apEye";eye.setAttribute("aria-label","Parolayı göster");
-  eye.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
-  eye.onclick=function(){var s=inp.type==="password";inp.type=s?"text":"password";eye.querySelector("svg").lastElementChild.style.display=s?"none":"";eye.setAttribute("aria-label",s?"Parolayı gizle":"Parolayı göster")};
-  wrap.appendChild(eye);
-  if(mode==="plain")return null;
-  var svg=document.createElementNS(NS,"svg");svg.setAttribute("class","apBand");svg.setAttribute("aria-hidden","true");
-  var path=document.createElementNS(NS,"path"),c1=document.createElementNS(NS,"circle"),c2=document.createElementNS(NS,"circle");
-  svg.appendChild(path);svg.appendChild(c1);svg.appendChild(c2);wrap.appendChild(svg);
-  var hint=null;
-  if(mode==="strength"){hint=document.createElement("p");hint.className="apHint";wrap.after(hint)}
-  var N=64,W=0,H=0,R=0,pull={x:0,y:0},curl=0,base=null,S={busy:false};
-  function measure(){var r=wrap.getBoundingClientRect();W=r.width;H=r.height;R=Math.max(10,(W-24)/(2*Math.PI))}
-  function draw(){
-   if(!W)measure();if(!W)return;
-   var pts=[],x0=12,x1=W-12,y=H-1,L=x1-x0,cx=W/2,cy=y-R;
-   for(var i=0;i<=N;i++){var t=i/N,bow=Math.sin(Math.PI*t),lx=x0+t*L+pull.x*bow,ly=y+pull.y*bow;
-    var dl=(.5-Math.abs(t-.5))*.9,p=ease(clamp((curl-dl)/(1-.45),0,1)),a=Math.PI/2+2*Math.PI*t;
-    pts.push((lx+(cx+R*Math.cos(a)-lx)*p).toFixed(1)+","+(ly+(cy+R*Math.sin(a)-ly)*p).toFixed(1))}
-   path.setAttribute("d","M"+pts.join(" L"));
-   // Halka tamamlanınca hedef iç halkası ve merkez noktası belirir
-   var k=clamp((curl-.85)/.15,0,1);
-   [[c1,R*.55,2],[c2,R*.14,0]].forEach(function(q){q[0].setAttribute("cx",cx);q[0].setAttribute("cy",cy);q[0].setAttribute("r",q[1]);q[0].setAttribute("stroke",COL[3]);q[0].setAttribute("stroke-width",q[2]||0);q[0].style.fill=q[2]?"none":COL[3];q[0].style.opacity=k});
-  }
-  function color(){var s=mode==="strength"?strength(inp.value):0;path.style.stroke=S.col||COL[s];
-   if(hint){hint.className="apHint"+(s===1?" bad":s===2?" mid":s===3?" ok":"");
-    hint.textContent=!inp.value?"En az 10 karakter; örneğin 3 kelime.":s===3?"Güçlü görünüyor.":s===2?"Kabul edilir. Biraz daha uzatırsan daha güçlü olur.":"Bu parola fırlatılmaya çok yakın…"}}
-  inp.addEventListener("input",function(){S.col=null;color()});
-  addEventListener("resize",function(){measure();draw()});
-  var proj=null,phase=null,t0=0,MAXY=74,MAXX=0,PULL=reduce?1:520,result=null,done=null,spr=null;
-  function loop(now){
-   if(phase==="pull"){
-    var t=now-t0,k=ease(clamp(t/PULL,0,1)),j=k>.85?Math.sin(t*.9)*1.2:0;
-    pull.x=MAXX*k;pull.y=MAXY*k+j;wrap.style.transform="translateY("+(k*4)+"px)";
-    if(proj)proj.style.transform="translate("+(base.x+pull.x)+"px,"+(base.y+pull.y)+"px) scale("+(1-k*.08)+")";
-    if(t>=PULL&&result){
-     wrap.style.transform="";spr={y:pull.y,vy:0,x:pull.x,vx:0};
-     if(result==="fire"){phase="fly";spr.px=base.x+pull.x;spr.py=base.y+pull.y;spr.vx2=-pull.x*18+(Math.random()*2-1)*120;spr.vy2=-2600;spr.r=0;spr.vr=(Math.random()*2-1)*900}
-     else{phase="relax"}
-    }
-   }else if(phase==="fly"||phase==="relax"){
-    var dt=1/60,dm=phase==="relax"?20:9;spr.vy+=(-260*spr.y-dm*spr.vy)*dt;spr.y+=spr.vy*dt;spr.vx+=(-260*spr.x-dm*spr.vx)*dt;spr.x+=spr.vx*dt;pull.x=spr.x;pull.y=spr.y;
-    if(phase==="fly"&&proj){spr.vy2+=2200*dt;spr.px+=spr.vx2*dt;spr.py+=spr.vy2*dt;spr.r+=spr.vr*dt;proj.style.transform="translate("+spr.px+"px,"+spr.py+"px) rotate("+spr.r+"deg)";
-     if(spr.py<-(base.top+200)||spr.py>innerHeight+200){proj.remove();proj=null}}
-    if(phase==="relax"&&proj){proj.style.opacity=Math.max(0,+proj.style.opacity-.12)}
-    var settled=Math.abs(spr.y)<.3&&Math.abs(spr.vy)<3&&Math.abs(spr.x)<.3;
-    if(settled&&!(phase==="fly"&&proj)){pull.x=pull.y=0;draw();if(proj){proj.remove();proj=null}phase=null;var f=done;done=null;f&&f();return}
-   }
-   draw();raf(loop);
-  }
-  S.pull=function(){
-   S.busy=true;measure();result=null;wrap.style.zIndex="6";
-   proj=document.createElement("div");proj.className="apProj";proj.style.opacity="1";
-   proj.textContent=inp.type==="text"?inp.value:new Array(Math.min(inp.value.length,14)+1).join("•");
-   wrap.appendChild(proj);
-   var pr=proj.getBoundingClientRect(),wr=wrap.getBoundingClientRect();
-   base={x:W/2-pr.width/2,y:H-pr.height/2,top:Math.max(0,wr.top)};
-   proj.style.transform="translate("+base.x+"px,"+base.y+"px)";
-   inp.classList.add("apHide");MAXX=(Math.random()*2-1)*26;phase="pull";t0=performance.now();raf(loop);
-  };
-  S.fire=function(cb){
-   result="fire";S.col=COL[1];color();
-   done=function(){inp.value="";inp.classList.remove("apHide");S.col=null;color();S.busy=false;cb&&cb()};
-  };
-  S.relax=function(cb){result="relax";done=function(){inp.classList.remove("apHide");S.busy=false;cb&&cb()}};
-  S.win=function(cb){
-   result="relax";S.col=COL[3];color();
-   done=function(){
-    var c0=performance.now(),CU=reduce?1:900;
-    (function f(now){curl=clamp((now-c0)/CU,0,1);draw();if(curl<1)raf(f);else setTimeout(reveal,reduce?0:220)})(c0);
-   };
-   function reveal(){
-    var wr=wrap.getBoundingClientRect(),gr=gate.getBoundingClientRect(),cx=wr.left-gr.left+W/2,cy=wr.top-gr.top+H-1-R,mx=Math.hypot(Math.max(cx,gr.width-cx),Math.max(cy,gr.height-cy)),D=reduce?1:750,r0=performance.now();
-    (function f(now){var k=clamp((now-r0)/D,0,1),e=1-Math.pow(1-k,3),r=R*.55+(mx-R*.55)*e;
-     var m="radial-gradient(circle at "+cx+"px "+cy+"px, transparent "+r+"px, #000 "+(r+1)+"px)";
-     gate.style.webkitMaskImage=m;gate.style.maskImage=m;
-     if(k<1)raf(f);else{gate.hidden=true;gate.style.webkitMaskImage=gate.style.maskImage="";curl=0;S.col=null;inp.classList.remove("apHide");color();draw();S.busy=false;cb&&cb()}})(r0);
-   }
-  };
-  color();
-  // Gizli alanlar görünür olunca yeniden ölç
-  new MutationObserver(function(){if(!S.busy){measure();draw()}}).observe(gate,{attributes:true,subtree:true,attributeFilter:["hidden"]});
-  raf(function(){measure();draw()});
-  return S;
- }
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
 </script>
 <style>
