@@ -1,5 +1,5 @@
 // APATS çevrimdışı önbellek. Sürüm değişince eski önbellek silinir.
-const CACHE = "apats-a477a3e5a2";
+const CACHE = "apats-05033be29b";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png", "lib/pdf.min.js", "lib/pdf.worker.min.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
