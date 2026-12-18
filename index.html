@@ -181,6 +181,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0;font-s
 })();
 </script>
 
+<script>/* APATS arayüz: kayıtlı tema tercihini ilk boyamadan önce uygula (yalnızca görünüm) */try{var __t=localStorage.getItem("apats_ui_theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 </head><body>
 <header><h1>ATIŞ ANALİZ VE KAYIT SİSTEMİ</h1><small>MPT-55 sıfırlama hedefi · 25 metre · 3 atış</small></header>
 <main>
@@ -236,6 +237,9 @@ const cv=$("#cv");
 const STEP=["Kalibrasyon 1/3 (mavi): nişan noktasına, gri daire merkezine dokunun","Kalibrasyon 2/3 (mavi): siyah bölgenin sol üst köşesine dokunun","Kalibrasyon 3/3 (mavi): siyah bölgenin sağ üst köşesine dokunun","Şimdi atış 1/3 (kırmızı, ateş sırasına göre): mermi girişine dokunun","Atış 2/3 (kırmızı): mermi girişine dokunun","Atış 3/3 (kırmızı): mermi girişine dokunun","Altı nokta işaretlendi. Analiz edin."];
 function go(v){document.querySelectorAll("section").forEach(s=>s.hidden=s.id!=="v-"+v);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));({a:ra,p:rp,k:rk,t:rt,s:rs})[v]();window.scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
+/* Şimdilik gizlenen bölümler (kullanıcı isteği, 2026-12-18). Geri açmak için true yerine false yazın. */
+var GIZLE={koc:true,tal:true};
+if(GIZLE.tal){document.querySelector('nav button[data-v="t"]').style.display="none";document.head.insertAdjacentHTML("beforeend","<style>.talref{display:none!important}</style>")}
 const msg=t=>{$("#msg").textContent=t};
 function opts(all){const a=db.people.filter(p=>all||!p.off);return (all?'<option value="">Tümü</option>':'<option value="">Personel seçin</option>')+a.map(p=>`<option value="${p.id}">${E(p.ad)} (${E(p.sicil)})</option>`).join("")}
 function ra(){draw()}
@@ -255,7 +259,7 @@ $("#kf").onchange=()=>rk();
 $("#kc").onclick=e=>{const k=e.target.dataset.kc;if(k)rk(k)};
 $("#kl").onclick=e=>{const x=e.target.dataset.x;if(x&&confirm("Bu kayıt silinsin mi?")){db.recs=db.recs.filter(r=>r.id!==x);save();rk()}};
 /* Kişisel gelişim koçu: cihaz üzerinde, internetsiz çalışan kayıt analizi */
-function koc(pid){if(!pid){const c={};db.recs.forEach(r=>c[r.pid]=(c[r.pid]||0)+1);const L=db.people.filter(p=>c[p.id]);return '<div class="card koc"><h3>Gelişim koçu</h3>'+(L.length?'<p>Yapay zekâ yorumunu görmek için bir personel seçin:</p><p>'+L.map(p=>`<button data-kc="${p.id}">${E(p.ad)} (${c[p.id]} kayıt)</button>`).join(" ")+'</p><p class="mut">Yorum için en az 3 kayıt gerekir. İnternet gerekmez.</p>':'<p class="mut">Henüz kayıt yok. Analiz sonuçlarını bir personel adına kaydettikçe koç burada gelişimi yorumlar (en az 3 kayıt).</p>')+'</div>'}const C=db.cfg,R=db.recs.filter(r=>r.pid===pid).sort((a,b)=>a.t-b.t),n=R.length;
+function koc(pid){if(GIZLE.koc)return"";if(!pid){const c={};db.recs.forEach(r=>c[r.pid]=(c[r.pid]||0)+1);const L=db.people.filter(p=>c[p.id]);return '<div class="card koc"><h3>Gelişim koçu</h3>'+(L.length?'<p>Yapay zekâ yorumunu görmek için bir personel seçin:</p><p>'+L.map(p=>`<button data-kc="${p.id}">${E(p.ad)} (${c[p.id]} kayıt)</button>`).join(" ")+'</p><p class="mut">Yorum için en az 3 kayıt gerekir. İnternet gerekmez.</p>':'<p class="mut">Henüz kayıt yok. Analiz sonuçlarını bir personel adına kaydettikçe koç burada gelişimi yorumlar (en az 3 kayıt).</p>')+'</div>'}const C=db.cfg,R=db.recs.filter(r=>r.pid===pid).sort((a,b)=>a.t-b.t),n=R.length;
 const hd='<div class="card koc"><h3>Gelişim koçu</h3>';
 if(n<3)return hd+'<p class="mut">Koçun eğilim çıkarabilmesi için bu personelin en az 3 kaydı olmalı (şu an '+n+'). Kayıt arttıkça yorum güçlenir.</p></div>';
 const av=a=>a.reduce((x,y)=>x+y,0)/(a.length||1),pc=a=>Math.round(100*a.filter(r=>r.d!==3).length/(a.length||1));
@@ -288,7 +292,7 @@ function parca(t){const a=t.replace(/[ \t]+/g," ").split(/\n\s*\n|\n(?=\s*(?:\d{
 for(const x of a){b=b?b+" "+x:x;if(b.length>=160){while(b.length>900){let i=b.lastIndexOf(". ",900);if(i<300)i=900;R.push(b.slice(0,i+1).trim());b=b.slice(i+1).trim()}R.push(b);b=""}}
 if(b.length>=40||(b&&!R.length))R.push(b);else if(b&&R.length)R[R.length-1]+=" "+b;return R}
 function talBul(W,max){if(!TAL||!TAL.P)return[];const w=W.map(tn);return TAL.P.map(([p,x])=>{const l=tn(x);let s=0,f=0;w.forEach(k=>{const c=l.split(k).length-1;if(c){s+=Math.min(c,3);f++}});return{p,x,s:s+f*2}}).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,max)}
-function talHTML(keys){if(!TAL||!TAL.P||!keys||!keys.length)return"";const seen=new Set(),O=[];
+function talHTML(keys){if(GIZLE.tal)return"";if(!TAL||!TAL.P||!keys||!keys.length)return"";const seen=new Set(),O=[];
 keys.forEach(k=>{if(!TW[k])return;talBul(TW[k],2).forEach(o=>{const id=o.p+o.x.slice(0,40);if(seen.has(id)||O.length>=3)return;seen.add(id);O.push(o)})});
 if(!O.length)return"";return '<div class="tal"><p><b>Talimnameye göre:</b></p>'+O.map(o=>`<p class="tq">“${E(o.x.length>420?o.x.slice(0,420)+"…":o.x)}” <span class="mut">(s. ${o.p})</span></p>`).join("")+'<p class="mut">Talimnameden bu cihazda otomatik seçilen bölümlerdir; ilgili maddeyi asıl metinden doğrulayın.</p></div>'}
 function rt(){$("#ti").innerHTML=TAL?`Yüklü: <b>${E(TAL.ad)}</b> (${TAL.n} sayfa, ${TAL.P.length} bölüm, ${new Date(TAL.t).toLocaleDateString("tr-TR")}). Koç ve analiz sonuçları ilgili bölümleri gösterir.`:"Henüz talimname yüklenmedi. PDF seçtiğinizde metni bu cihazda okunur ve saklanır; internet gerekmez.";$("#tx").hidden=!TAL;tara()}
@@ -480,7 +484,7 @@ const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),hx=Math.max(...xs)-Math.min(...xs),hy=
 const nd=nedenler(P,hx,hy,dd,C),ht=hatalar(P,hx,hy,dd,C,dx,dy,d||autoSh);let fix="";if(dd===2){const a=[];if(Math.abs(dy)>.05)a.push((dy<0?"Arpacık aşağı":"Arpacık yukarı")+": "+cty(dy)+" çıt");if(Math.abs(dx)>.05)a.push((dx<0?"Gez sağa":"Gez sola")+": "+ctx(dx)+" çıt");fix=a.join(", ")}
 last={d:dd,sp,cx,cy,dup:d,ver:C.ver,P,hx,hy,f:nd.f||[],h:ht};
 const pl=`<svg class="pl" viewBox="-8 -9 16 12"><rect x="${-C.w/2}" y="${-C.h}" width="${C.w}" height="${C.h}" fill="currentColor" opacity=".85"/><circle cx="0" cy="0" r="${m76?1.5:.5}" fill="none" stroke="#9aa" stroke-width=".1"${m76?' stroke-dasharray=".3 .2"':""}/>${P.map(p=>`<circle cx="${p[0]}" cy="${-p[1]}" r=".25" fill="#e53935"/>`).join("")}<path d="M${cx-.5} ${-cy}h1M${cx} ${-cy-.5}v1" stroke="#1976d2" stroke-width=".12"/></svg>`;
-$("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (${m76?"vuruş":"nişan"} noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup dairesi çapı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread} cm; üç vuruşu içine alan en küçük daire)</dd>${m76?`<dt>Vuruş noktasına uzaklık</dt><dd>${Math.hypot(cx,cy).toFixed(1)} cm (${ic?"uygun":"1,5 cm\u2019den fazla"})</dd>`:`<dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd>`}<dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut"><b>Talimname (KKY 167-1(A), s. 2-12, 2-13):</b> ${dd===3?"vuruşlar 3 cm çaplı daire içinde toplanmadığı için atıcı, yaptığı hataları giderecek uygun MNAE istasyonlarına gönderilir; hataların giderildiğine karar verilirse tekrar 3 tek tek atım yaptırılır.":dd===2?"eğitici sıfırlama düzeltmesini tüfeğe uygular, ardından kontrol için 3 tek tek atım daha yaptırılır.":"vuruşlar 3 cm çaplı daire içinde; sıfırlama uygunsa sonraki sıralı görev atışına geçilir."} Sonuç atıcının MNAE takip kartına kaydedilir.</p><p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}${talHTML(dd===2?["z"].concat(ht):(nd.f||[]).concat(ht))}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
+$("#res").innerHTML=`<div class="card"><p class="dur d${dd}">${DN[dd]}</p>${pl}<dl><dt>Tespit edilen mermi</dt><dd>3${d?" (1 çift sayıldı)":""}</dd><dt>Grup merkezi (${m76?"vuruş":"nişan"} noktasına göre)</dt><dd>${cx.toFixed(1)} cm sağ, ${cy.toFixed(1)} cm yukarı</dd><dt>Grup dairesi çapı</dt><dd>${sp.toFixed(1)} cm (sınır ${C.spread} cm; üç vuruşu içine alan en küçük daire)</dd>${m76?`<dt>Vuruş noktasına uzaklık</dt><dd>${Math.hypot(cx,cy).toFixed(1)} cm (${ic?"uygun":"1,5 cm\u2019den fazla"})</dd>`:`<dt>Siyah bölgeye göre</dt><dd>${ic?"İçinde":"Dışında"}</dd>`}<dt>Sıfırlama ihtiyacı</dt><dd>${dd===2?"Var":"Yok"}</dd><dt>Görüntü güveni</dt><dd>${autoSh?"Otomatik tespit, kullanıcı onaylı":"Elle işaretleme, kullanıcı onaylı"}</dd></dl>${fix?`<p><b>Sıfırlama önerisi:</b> ${fix}. Uygulama kararı yetkili kişiye aittir.</p>`:""}<p class="mut talref"><b>Talimname (KKY 167-1(A), s. 2-12, 2-13):</b> ${dd===3?"vuruşlar 3 cm çaplı daire içinde toplanmadığı için atıcı, yaptığı hataları giderecek uygun MNAE istasyonlarına gönderilir; hataların giderildiğine karar verilirse tekrar 3 tek tek atım yaptırılır.":dd===2?"eğitici sıfırlama düzeltmesini tüfeğe uygular, ardından kontrol için 3 tek tek atım daha yaptırılır.":"vuruşlar 3 cm çaplı daire içinde; sıfırlama uygunsa sonraki sıralı görev atışına geçilir."} Sonuç atıcının MNAE takip kartına kaydedilir.</p><p class="mut"><b>Görüntü bulguları:</b> yatay yayılım ${hx.toFixed(1)} cm, dikey yayılım ${hy.toFixed(1)} cm.</p>${nd.length?`<p><b>Olası neden:</b> ${nd.join(" ")}</p>${nd.f.length?`<p><b>Öncelikle kontrol edilecek tüfeğe hâkimiyet faktörleri:</b></p>${nd.f.map(k=>`<p><b>${FK[k][0]}:</b> ${FK[k][1]}.</p>`).join("")}`:""}${ht.length?`<p><b>Sık yapılan hata eşleşmeleri:</b></p>${ht.map(k=>`<p><b>${HT[k].a}</b><br>Olası neden: ${HT[k].n}.${HT[k].c?`<br>Çözüm: ${HT[k].c}.`:""}</p>`).join("")}<p class="mut">“Sürekli” ve “ilk atıştan sonra” gibi desenler tek analizde kesinleşmez; birkaç seride tekrar ediyorsa güçlenir.</p>`:""}${talHTML(dd===2?["z"].concat(ht):(nd.f||[]).concat(ht))}<p class="mut">Bu yorum yalnızca üç atışa dayanır ve kesin değildir. Kesin tespit için atıcının gözlemi, silahın kontrolü ve tekrar atış gerekir.</p>`:""}<p><b>Sonuç bir personel adına kaydedilsin mi?</b></p><div id="sq"><button class="p" id="sy">Evet</button><button id="sn">Hayır</button></div><div id="sf" hidden><label>Ad soyad</label><input id="fa"><label>Rütbe</label><input id="fr"><label>Sicil</label><input id="fs"><button class="p" id="fk">Kaydet</button><button id="fc">Vazgeç</button><p id="fm" class="mut" role="status"></p></div></div>`;
 $("#sy").onclick=()=>{$("#sq").hidden=true;$("#sf").hidden=false};
 $("#fc").onclick=()=>{$("#sf").hidden=true;$("#sq").hidden=false};
 $("#sn").onclick=()=>{clearPhoto();msg("Kayıt yapılmadı. Fotoğraf silindi.")};
@@ -566,6 +570,7 @@ baslik();ra();
    <p id="apatsBackupMsg" class="mut" role="status"></p>
   </div>
   <div class="authNotice">Bu, mevcut HTML sistemini bozmadan akışı denemek için hazırlanmış çevrimdışı arayüz prototipidir. Üretim sürümünde hesaplar Android Keystore ve güvenli yerel veritabanıyla korunmalıdır. Bu prototipteki tarayıcı depolaması tek başına kurumsal güvenlik sağlamaz.</div>
+  <div class="apCredit" aria-label="Geliştiren ve yapan"><div><span>Geliştiren</span><b>P.Uzm.Onb. Mahmut Can BOLAT</b></div><div><span>Yapan</span><b>P.Uzm.Çvş. Kenan DEMET</b></div></div>
  </div>
 </div>
 <button id="logoutBtn" hidden>Oturumu kapat</button>
@@ -611,15 +616,16 @@ document.addEventListener("DOMContentLoaded",()=>{
    msg("");
    const st=read(),hasAdmin=!!(st&&st.admin);$("showCreateAdminBtn").hidden=hasAdmin;$("showRegisterBtn").hidden=!hasAdmin;
  }
- let activeUser=null, isAdminSession=false, isMainAdmin=false;
- const ROLE_TR={personel:"Personel",amir:"Birim yetkilisi",goruntuleyici:"Görüntüleyici",yonetici:"Yönetici"};
+ let activeUser=null, isAdminSession=false, isMainAdmin=false, shownUser=null;
+ const ROLE_TR={personel:"Personel",amir:"Birim yetkilisi",goruntuleyici:"Görüntüleyici",yonetici:"Yönetici",admin:"Ana yönetici"};
+ const adminView=s=>Object.assign({},(s.admin&&s.admin.profile)||{},{user:s.admin.user,fullName:(s.admin.profile&&s.admin.profile.fullName)||"Ana Yönetici",role:"admin",status:"Aktif",isAdmin:true});
  function enter(){
    $("authGate").hidden=true;$("logoutBtn").hidden=false;
    document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="visible");
    $("apatsAdminTools").hidden=true;$("apatsProfile").hidden=true;
    if(!$("apatsToolbar")){
      const bar=document.createElement("div");bar.id="apatsToolbar";bar.style.cssText="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding:10px";
-     const prof=document.createElement("button");prof.className="apatsSecondary";prof.textContent="Profilim";prof.onclick=showMyProfile;
+     const prof=document.createElement("button");prof.className="apatsSecondary";prof.textContent="Profilim";prof.onclick=()=>showMyProfile(activeUser);
      const admin=document.createElement("button");admin.className="apatsSecondary";admin.textContent="Personel / Hesap Yönetimi";admin.id="apatsAdminOpen";admin.onclick=()=>{if(!isAdminSession)return; $("apatsAdminTools").hidden=false;renderUsers();};
      bar.append(prof,admin);document.body.insertBefore(bar,document.body.firstChild);
    }
@@ -649,7 +655,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    if(!s||!s.admin){show("firstAdmin");return}
    try{
      if(u===s.admin.user && await hash(p,s.admin.salt)===s.admin.hash){
-       activeUser={user:s.admin.user,fullName:"Ana Yönetici",role:"Ana yönetici"};isAdminSession=true;isMainAdmin=true;enter();$("loginPass").value="";return;
+       activeUser=adminView(s);isAdminSession=true;isMainAdmin=true;enter();$("loginPass").value="";return;
      }
      const person=(s.users||[]).find(x=>x.user===u);
      if(!person || !person.salt || await hash(p,person.salt)!==person.hash){msg("Kullanıcı adı veya parola hatalı.");return}
@@ -703,7 +709,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    msg(approve?"Talep onaylandı. Kullanıcı için güvenli parola yenileme akışı sonraki geliştirme adımında bağlanacak.":"Talep reddedildi.");
  };
  $("backLoginBtn").onclick=()=>show("loginArea");
- $("logoutBtn").onclick=()=>{activeUser=null;isAdminSession=false;isMainAdmin=false;leave();};
+ $("logoutBtn").onclick=()=>{activeUser=null;shownUser=null;isAdminSession=false;isMainAdmin=false;leave();};
  // Prototype: admin opens local request inbox from login by entering the reserved admin username
  $("loginUser").addEventListener("change",()=>{
    const s=read();if(s&&s.admin&&$("loginUser").value.trim()===s.admin.user){
@@ -719,24 +725,40 @@ document.addEventListener("DOMContentLoaded",()=>{
    const s=read(),box=$("apUserList");if(!s){box.textContent="Kayıt bulunamadı.";return}
    box.innerHTML=(s.users||[]).length?(s.users||[]).map(x=>`<div class="apatsUser"><b>${esc(x.fullName)}</b> — ${esc(x.rank)}<div class="apatsMuted">Sicil: ${esc(x.registry)} · Birlik: ${esc(x.unit)} · Kullanıcı: ${esc(x.user)} · Rol: ${esc(ROLE_TR[x.role]||x.role)}</div><button class="apatsSecondary" data-profile="${esc(x.user)}">Profili görüntüle</button>${isMainAdmin?(x.role==="yonetici"?`<button class="apatsSecondary" data-revoke="${esc(x.user)}">Yöneticiliği al</button>`:`<button class="apatsSecondary" data-grant="${esc(x.user)}">Yöneticilik ver</button>`):""}</div>`).join(""):"Henüz personel hesabı oluşturulmadı.";
  }
- function showMyProfile(){
-   if(!activeUser)return;
-   const x=activeUser;
+ // Ana yönetici herkesi düzenler; yönetici yetkisi verilen personel, ana yönetici ve diğer yöneticiler dışındakileri (ve kendini) düzenler. Yetki seviyesi yalnızca "Yöneticilik ver/al" ile değişir.
+ function canEdit(x,key){
+   if(!isAdminSession||!x||key==="role")return false;
+   if(x.isAdmin)return isMainAdmin&&key!=="status";
+   return isMainAdmin||x.role!=="yonetici"||(activeUser&&x.user===activeUser.user);
+ }
+ function showMyProfile(who){
+   const x=who||shownUser||activeUser;if(!x)return;
+   shownUser=x;
    const fields=[["Adı soyadı","fullName"],["Rütbesi","rank"],["Sicil numarası","registry"],["Görevi","duty"],["Birliği","unit"],["Kayıtlı e-posta","email"],["Kayıtlı telefon","phone"],["Kullanıcı adı","user"],["Yetki seviyesi","role"],["Hesap durumu","status"]];
-   $("apProfileDetails").innerHTML=fields.map(([label,key])=>`<div class="apatsProfileRow"><span>${esc(label)}</span><span class="apatsProfileValue"><b>${esc(key==="role"?(ROLE_TR[x.role]||x.role||"Belirtilmedi"):(x[key]||(key==="status"?"Aktif":"Belirtilmedi")))}</b>${isAdminSession&&key!=="role"&&!(x.role==="yonetici"&&!isMainAdmin)&&x.user!==(read()||{admin:{}}).admin.user?`<button class="apatsEditBtn" title="${esc(label)} bilgisini düzelt" aria-label="${esc(label)} bilgisini düzelt" data-editfield="${key}">✎</button>`:""}</span></div>`).join("");
+   $("apProfileDetails").innerHTML=fields.map(([label,key])=>`<div class="apatsProfileRow"><span>${esc(label)}</span><span class="apatsProfileValue"><b>${esc(key==="role"?(ROLE_TR[x.role]||x.role||"Belirtilmedi"):(x[key]||(key==="status"?"Aktif":"Belirtilmedi")))}</b>${canEdit(x,key)?`<button class="apatsEditBtn" title="${esc(label)} bilgisini düzelt" aria-label="${esc(label)} bilgisini düzelt" data-editfield="${key}">✎</button>`:""}</span></div>`).join("");
    $("apatsAdminTools").hidden=true;$("apatsProfile").hidden=false;
  }
  $("apProfileDetails").onclick=e=>{
-   const key=e.target.dataset.editfield;if(!key||key==="role"||!isAdminSession||!activeUser)return;
+   const key=e.target.dataset.editfield;if(!key||!canEdit(shownUser,key))return;
    const labels={fullName:"Adı soyadı",rank:"Rütbesi",registry:"Sicil numarası",duty:"Görevi",unit:"Birliği",email:"Kayıtlı e-posta",phone:"Kayıtlı telefon",user:"Kullanıcı adı",role:"Yetki seviyesi",status:"Hesap durumu"};
-   const updated=prompt(labels[key]+" bilgisini düzelt:",activeUser[key]||(key==="status"?"Aktif":""));
+   const updated=prompt(labels[key]+" bilgisini düzelt:",shownUser[key]||(key==="status"?"Aktif":""));
    if(updated===null)return;
    const value=updated.trim();if(!value){alert("Bu alan boş bırakılamaz.");return}
    if(key==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)){alert("Geçerli bir e-posta adresi girin.");return}
-   const s=read();s.users=s.users||[];const target=s.users.find(u=>u.user===activeUser.user);if(!target)return;
-   if(key==="user"&&s.users.some(u=>u!==target&&u.user===value)){alert("Bu kullanıcı adı başka bir personelde kayıtlı.");return}
+   const s=read();s.users=s.users||[];
+   if(shownUser.isAdmin){
+     // Yönetici kendi profilini düzenliyor: bilgiler s.admin.profile içinde, kullanıcı adı s.admin.user'da tutulur.
+     if(key==="role"||key==="status"){alert("Yönetici hesabının yetki seviyesi ve durumu değiştirilemez.");return}
+     if(key==="user"&&s.users.some(u=>u.user===value)){alert("Bu kullanıcı adı başka bir personelde kayıtlı.");return}
+     if(key==="registry"&&s.users.some(u=>u.registry===value)){alert("Bu sicil numarası başka bir personelde kayıtlı.");return}
+     if(key==="user")s.admin.user=value;else{s.admin.profile=s.admin.profile||{};s.admin.profile[key]=value;}
+     write(s);activeUser=adminView(s);showMyProfile(activeUser);return;
+   }
+   const target=s.users.find(u=>u.user===shownUser.user);if(!target){alert("Bu personel kaydı bulunamadı.");return}
+   if(key==="user"&&((s.admin&&s.admin.user===value)||s.users.some(u=>u!==target&&u.user===value))){alert("Bu kullanıcı adı başka bir personelde kayıtlı.");return}
    if(key==="registry"&&s.users.some(u=>u!==target&&u.registry===value)){alert("Bu sicil numarası başka bir personelde kayıtlı.");return}
-   target[key]=value;write(s);activeUser=target;renderUsers();showMyProfile();
+   const self=activeUser&&!activeUser.isAdmin&&activeUser.user===target.user;
+   target[key]=value;write(s);if(self)activeUser=target;renderUsers();showMyProfile(target);
  };
  $("apCreateUser").onclick=async()=>{
    if(!isAdminSession){$("apAdminMessage").textContent="Bu işlem için yönetici oturumu gerekir.";return}
@@ -787,7 +809,7 @@ Geçici Şifre: ${tempPass}
    }
    const u=e.target.dataset.profile;if(!u||!isAdminSession)return;
    const s=read(),x=(s.users||[]).find(v=>v.user===u);if(!x)return;
-   activeUser=x;showMyProfile();
+   showMyProfile(x);
  };
  $("apCloseAdmin").onclick=()=>$("apatsAdminTools").hidden=true;
  $("apCloseProfile").onclick=()=>$("apatsProfile").hidden=true;
@@ -1067,7 +1089,7 @@ li{border-bottom-color:var(--bd)}
   var k=[/[a-zğüşıöç]/,/[A-ZĞÜŞİÖÇ]/,/\d/,/[^\w\sğüşıöçĞÜŞİÖÇ]/].filter(function(r){return r.test(v)}).length;
   return v.length>=15||(v.length>=12&&k>=3)?3:2;
  }
- var COL=["rgba(160,170,220,.35)","#ff7b6b","#f2b84f","#5fd08e"];
+ var COL=["rgba(135,147,101,.5)","#ff7b6b","#f2b84f","#5fd08e"];
  function sling(inp,mode){
   if(!inp)return null;
   var wrap=document.createElement("div");wrap.className="apPw";inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(inp);
@@ -1157,6 +1179,208 @@ li{border-bottom-color:var(--bd)}
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
+</script>
+<!-- ===== APATS arayüz katmanı (stil rehberi: STIL.md). Yalnızca görünüm; iş mantığı değişmedi. ===== -->
+<style id="apats-ui">
+:root{--bg:#EEF2EE;--card:#FFFFFF;--card2:#F6F8F5;--field:#F8FAF7;--sel:#E3EBE3;--fg:#17241D;--mut:#56645B;--bd:#D4DDD5;--bd2:#B7C4BA;--ac:#1F3A2D;--acf:#FFFFFF;--acx:#2C5240;--olive:#879365;--ok:#1F6B45;--warn:#8A5A00;--bad:#A1362D;--info:#1F5FA6;--ok-bg:#E6F2EA;--warn-bg:#FBF3E1;--bad-bg:#FAE9E6;--info-bg:#E8F0F9;--ring:#1F5FA6;--sh1:0 1px 2px rgba(23,36,29,.06),0 4px 14px rgba(23,36,29,.05);--sh2:0 12px 40px rgba(23,36,29,.22);--r-sm:8px;--r-md:12px;--r-lg:16px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--side:216px;color-scheme:light}
+html[data-theme="dark"]{--bg:#0F1713;--card:#17221C;--card2:#1C2923;--field:#111B16;--sel:#243A2F;--fg:#E7EEE9;--mut:#A4B2A9;--bd:#2C3B33;--bd2:#43574B;--ac:#8FD0A6;--acf:#0B1410;--acx:#A6DDB9;--olive:#9AA878;--ok:#6FD39A;--warn:#E5B454;--bad:#FF9486;--info:#8CB8F0;--ok-bg:#173325;--warn-bg:#33290F;--bad-bg:#3A1C18;--info-bg:#172A42;--ring:#8CB8F0;--sh1:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);--sh2:0 12px 40px rgba(0,0,0,.6);color-scheme:dark}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]){--bg:#0F1713;--card:#17221C;--card2:#1C2923;--field:#111B16;--sel:#243A2F;--fg:#E7EEE9;--mut:#A4B2A9;--bd:#2C3B33;--bd2:#43574B;--ac:#8FD0A6;--acf:#0B1410;--acx:#A6DDB9;--olive:#9AA878;--ok:#6FD39A;--warn:#E5B454;--bad:#FF9486;--info:#8CB8F0;--ok-bg:#173325;--warn-bg:#33290F;--bad-bg:#3A1C18;--info-bg:#172A42;--ring:#8CB8F0;--sh1:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);--sh2:0 12px 40px rgba(0,0,0,.6);color-scheme:dark}}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+h2{font-size:18px;color:var(--fg)}h3{font-size:16px;line-height:1.3}
+.mut,li span{color:var(--mut)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px;border-radius:var(--r-sm)}
+::selection{background:var(--sel)}
+.ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+header{position:relative;background:linear-gradient(120deg,#13201A,#2A4435);color:#F4F6F1;border-bottom:3px solid var(--olive);padding:18px 16px 16px}
+header h1{display:flex;align-items:center;gap:var(--s3);font-size:20px;line-height:1.25;letter-spacing:.4px}
+header h1 .logo{width:34px;height:34px;flex:none;border-radius:9px}
+header small{color:#CBD6CD;font-size:12.5px;margin-left:calc(34px + var(--s3))}
+.ui-tools{position:absolute;right:max(12px,calc((100% - 960px)/2));top:50%;transform:translateY(-50%);display:flex;gap:var(--s2)}
+body:has(#logoutBtn) .ui-tools{right:max(120px,calc((100% - 960px)/2 + 108px))}
+.ui-ib{width:40px;height:40px;min-height:40px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--r-sm);background:rgba(255,255,255,.1);color:#F4F6F1;border:1px solid rgba(255,255,255,.28)}
+.ui-ib:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5)}
+header :focus-visible{outline-color:#fff}
+#logoutBtn{top:12px;right:12px;min-height:40px;border-radius:var(--r-sm)}
+main{padding:var(--s5) var(--s4)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r-lg);padding:var(--s5);margin:var(--s4) 0;box-shadow:var(--sh1)}
+.card>h3:first-child{margin-top:0}
+label{color:var(--mut);font-size:13px;font-weight:600;margin-top:var(--s3)}
+input,select,textarea{width:100%;font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--bd2);border-radius:var(--r-sm);padding:10px 12px;min-height:44px;margin:6px 0 var(--s3)}
+textarea{resize:vertical;line-height:1.5}
+input::placeholder,textarea::placeholder{color:var(--mut);opacity:.85}
+input:hover,select:hover,textarea:hover{border-color:var(--mut)}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--ring);outline-offset:1px;border-color:var(--ring)}
+input[type=file]{border:2px dashed var(--bd2);background:var(--card2);padding:var(--s4);cursor:pointer;min-height:64px}
+input[type=file]:hover{border-color:var(--ac)}
+input[type=file]::file-selector-button{font:inherit;font-weight:700;font-size:13px;margin-right:var(--s3);padding:8px 14px;border:0;border-radius:var(--r-sm);background:var(--ac);color:var(--acf);cursor:pointer}
+button{font:inherit;font-size:14px;font-weight:700;min-height:42px;padding:9px 16px;margin:4px 8px 4px 0;border-radius:var(--r-sm);border:1px solid var(--bd2);background:var(--card);color:var(--fg);cursor:pointer;transition:background .12s,border-color .12s,transform .06s}
+button:hover{background:var(--sel);border-color:var(--ac)}
+button:active{transform:translateY(1px)}
+button.p{background:var(--ac);color:var(--acf);border-color:var(--ac);box-shadow:0 1px 0 rgba(0,0,0,.15)}
+button.p:hover{background:var(--acx);border-color:var(--acx)}
+button:disabled,button[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+button[data-x]{color:var(--bad);border-color:var(--bad);background:transparent}
+button[data-x]:hover{background:var(--bad-bg)}
+#aks,#tx{color:var(--bad);border-color:var(--bad);background:transparent}
+.box{background:var(--warn-bg);border:1px solid var(--warn);border-left-width:5px;border-radius:var(--r-md);padding:var(--s4)}
+.box b{color:var(--fg)}
+#st{background:var(--info-bg);color:var(--fg);border:1px solid var(--bd);border-left:5px solid var(--info);border-radius:var(--r-sm);padding:12px 14px;font-weight:650}
+#st::before{content:"ℹ  ";color:var(--info);font-weight:800}
+canvas{background:var(--card2);border:2px dashed var(--bd2);border-radius:var(--r-md);cursor:crosshair}
+.dur{display:flex;align-items:center;gap:var(--s2);font-size:18px;padding:12px 14px;border-radius:var(--r-md);border:1px solid currentColor}
+.dur::before{font-weight:900;font-size:20px;width:26px;text-align:center}
+.dur.d1{background:var(--ok-bg)}.dur.d1::before{content:"✓"}
+.dur.d2{background:var(--warn-bg)}.dur.d2::before{content:"!"}
+.dur.d3{background:var(--bad-bg)}.dur.d3::before{content:"✕"}
+li span.d1::before{content:"✓ "}li span.d2::before{content:"! "}li span.d3::before{content:"✕ "}
+li span.d1,li span.d2,li span.d3{font-weight:700}
+dl{background:var(--card2);border:1px solid var(--bd);border-radius:var(--r-md);padding:var(--s3) var(--s4);font-size:14px}
+dt{color:var(--mut)}
+svg.pl{background:var(--card2);border:1px solid var(--bd);border-radius:var(--r-md);color:var(--fg)}
+[role=status]{font-size:14px;line-height:1.45;border-radius:var(--r-sm)}
+[role=status][data-tone]{padding:10px 12px;margin:8px 0;border:1px solid var(--bd);border-left-width:5px;background:var(--card2);color:var(--fg)}
+[data-tone=ok]{border-color:var(--ok)!important;background:var(--ok-bg)!important}
+[data-tone=err]{border-color:var(--bad)!important;background:var(--bad-bg)!important}
+[data-tone=warn]{border-color:var(--warn)!important;background:var(--warn-bg)!important}
+[data-tone=info],[data-tone=busy]{border-color:var(--info)!important;background:var(--info-bg)!important}
+[data-tone]::before{font-weight:900;margin-right:8px}
+[data-tone=ok]::before{content:"✓";color:var(--ok)}
+[data-tone=err]::before{content:"✕";color:var(--bad)}
+[data-tone=warn]::before{content:"!";color:var(--warn)}
+[data-tone=info]::before{content:"ℹ";color:var(--info)}
+[data-tone=busy]::before{content:"";display:inline-block;width:14px;height:14px;border:2.5px solid var(--info);border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:uiSpin .8s linear infinite}
+@keyframes uiSpin{to{transform:rotate(360deg)}}
+#authMsg[data-tone]{color:var(--fg)}
+li{padding:var(--s3) var(--s2);border-bottom:1px solid var(--bd);border-radius:var(--r-sm)}
+li:hover{background:var(--card2)}
+ul>p.mut{display:flex;flex-direction:column;align-items:center;gap:var(--s2);text-align:center;padding:var(--s6) var(--s4);margin:var(--s4) 0;border:2px dashed var(--bd2);border-radius:var(--r-lg);background:var(--card)}
+ul>p.mut .ico{width:44px;height:44px;color:var(--olive)}
+nav{background:var(--card);border-top:1px solid var(--bd);box-shadow:0 -4px 16px rgba(0,0,0,.08);gap:2px}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;margin:0;border:0;background:none;color:var(--mut);font-size:12px;border-radius:var(--r-sm)}
+nav button:hover{background:var(--card2);color:var(--fg)}
+nav button.on{background:var(--sel);color:var(--ac);font-weight:800;box-shadow:inset 0 3px 0 var(--olive)}
+html[data-theme="dark"] nav button.on{color:var(--fg)}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) nav button.on{color:var(--fg)}}
+@media(min-width:900px){body{padding-bottom:0;padding-left:var(--side)}nav{top:0;right:auto;width:var(--side);flex-direction:column;justify-content:flex-start;gap:var(--s2);padding:var(--s4) var(--s3);border-top:0;border-right:1px solid var(--bd);box-shadow:none}nav::before{content:"APATS";display:block;font-weight:900;letter-spacing:3px;font-size:13px;color:var(--mut);padding:var(--s2) var(--s3) var(--s4)}nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:var(--s3);max-width:none;min-height:46px;padding:10px var(--s3);font-size:14px}nav button.on{box-shadow:inset 4px 0 0 var(--olive)}nav button .kb{margin-left:auto;font-size:11px;font-weight:600;color:var(--mut)}}
+@media(max-width:899px){nav button .kb{display:none}}
+#uiHelp{position:fixed;inset:0;z-index:10000;background:rgba(8,14,11,.6);display:flex;align-items:center;justify-content:center;padding:var(--s4)}
+#uiHelp[hidden]{display:none}
+#uiHelp .dlg{width:min(100%,460px);background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:var(--r-lg);box-shadow:var(--sh2);padding:var(--s5)}
+#uiHelp h2{margin:0 0 var(--s3)}
+#uiHelp table{width:100%;border-collapse:collapse;font-size:14px}
+#uiHelp td{padding:8px 4px;border-bottom:1px solid var(--bd)}#uiHelp td:last-child{text-align:right;white-space:nowrap}
+kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--card2);border:1px solid var(--bd2);border-bottom-width:2px;border-radius:6px;padding:4px 7px;color:var(--fg)}
+.authCard{border-radius:var(--r-lg);padding:var(--s5)}
+.authNotice{background:var(--card2);border:1px solid var(--bd)}
+#apatsAdminTools,#apatsProfile{background:var(--card)!important;color:var(--fg)!important;border-color:var(--bd)!important;box-shadow:var(--sh1)}
+#apatsAdminTools input,#apatsAdminTools select{background:var(--field);color:var(--fg);border-color:var(--bd2)!important;min-height:44px}
+.apatsAction{background:var(--ac)!important;color:var(--acf)!important;min-height:42px}
+.apatsSecondary{background:var(--card)!important;color:var(--fg)!important;border-color:var(--bd2)!important;min-height:40px}
+.apatsUser,.requestItem{background:var(--card2);border-color:var(--bd)!important}
+.apatsMuted,.apatsProfileRow span:first-child{color:var(--mut)!important}
+.apatsProfileRow{border-color:var(--bd)!important}
+.apatsEditBtn{color:var(--info)!important;min-width:40px}
+.apatsCopyPanel{border-color:var(--bd2)!important;background:var(--card2)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}[data-tone=busy]::before{animation:none;border-right-color:var(--info)}}
+@media (forced-colors:active){button,input,select,textarea,.card{border:1px solid CanvasText}}
+@media(max-width:760px){header{padding-top:62px}.ui-tools{top:10px;transform:none;right:12px}body:has(#logoutBtn) .ui-tools{right:120px}header h1{font-size:18px}}
+@media print{nav,.ui-tools,#logoutBtn{display:none}body{padding:0;background:#fff}}
+/* Giriş ekranı: uygulamanın tema renklerini kullan (açık/koyu tema ile uyumlu). */
+#authGate{background:var(--bg)}
+#authGate .apBd{display:none}
+#authGate .apBd .b1{background:linear-gradient(120deg,#13201A,#2A4435)}
+#authGate .apBd .b2{background:var(--ok-bg)}#authGate .apBd .b3{background:var(--warn-bg)}#authGate .apBd .b4{background:var(--bad-bg)}
+#authGate .apBd .b5{background:var(--card2)}#authGate .apBd .b6{background:var(--olive)}#authGate .apBd .b7{background:var(--card)}
+#authGate .authCard{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--bd);color:var(--fg);box-shadow:var(--sh2)}
+#authGate .apBrand h2,#authGate .authCard h3{color:var(--fg)}
+#authGate .apBrand p,#authGate .authCard p{color:var(--mut)}
+#authGate .apBrand .apLg{background:#1F3A2D;box-shadow:0 6px 20px rgba(31,58,45,.35)}
+#authGate .apBrand .apLg svg{stroke:#C9D6BD}#authGate .apBrand .apLg svg circle[fill]{fill:#879365}
+#authGate .authCard label{color:var(--mut)}
+#authGate .authCard input:not([type=file]){background:var(--field);border:1px solid var(--bd2);color:var(--fg)}
+#authGate .authCard input:not([type=file]):focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent)}
+#authGate .authCard input::placeholder{color:var(--mut)}
+#authGate .authCard input:-webkit-autofill,#authGate .authCard input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 40px var(--field) inset;-webkit-text-fill-color:var(--fg);caret-color:var(--fg)}
+#authGate .authCard .apEye{color:var(--mut)}#authGate .authCard .apEye:hover{color:var(--fg)}
+#authGate .apHint{color:var(--mut)!important}
+#authGate .authCard button.p{background:var(--ac);color:var(--acf);border:0}
+#authGate .authCard button.p:hover{background:var(--acx);filter:none}
+#authGate .authCard button:not(.p):not(.apEye){color:var(--ac)}
+#authGate .authCard button:not(.p):not(.apEye):hover{color:var(--acx)}
+#authGate .apBk{border-top-color:var(--bd)}#authGate .apBk summary{color:var(--mut)}#authGate .apBk[open] summary{color:var(--fg)}
+#authGate .apBk button#apatsExportBackup{background:var(--card2)!important;border:1px solid var(--bd2)!important;color:var(--fg)!important}
+#authGate .apCredit{margin-top:12px;padding-top:12px;border-top:1px solid var(--bd);display:grid;gap:6px;text-align:center;font-size:12.5px;line-height:1.35}
+#authGate .apCredit span{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+#authGate .apCredit b{color:var(--fg);font-weight:600}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-logo" viewBox="0 0 64 64"><rect x="1" y="1" width="62" height="62" rx="14" fill="#1F3A2D" stroke="#879365" stroke-width="2"/><circle cx="32" cy="32" r="21" fill="none" stroke="#C9D6BD" stroke-width="3"/><circle cx="32" cy="32" r="11" fill="none" stroke="#C9D6BD" stroke-width="3"/><path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="#879365" stroke-width="3" stroke-linecap="round"/><circle cx="29" cy="30" r="3" fill="#FF8F7F"/><circle cx="35.5" cy="33" r="3" fill="#FF8F7F"/><circle cx="31" cy="36" r="3" fill="#FF8F7F"/></symbol>
+<symbol id="i-analiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></symbol>
+<symbol id="i-personel" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4c2.2.7 3.5 2.6 3.5 5.6"/></symbol>
+<symbol id="i-kayitlar" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17.5" rx="2"/><path d="M9 3.5V2.5h6v1M8.5 9.5h7M8.5 13h7M8.5 16.5h4"/></symbol>
+<symbol id="i-talimname" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3M8.5 7.5h6"/></symbol>
+<symbol id="i-ayarlar" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h3M11 12h9M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="i-gunes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+<symbol id="i-ay" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-klavye" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14.5h10"/></symbol>
+<symbol id="i-bos" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19v-6z"/></symbol>
+</defs></svg>
+<script id="apats-ui-js">
+/* APATS arayüz yardımcıları: tema, kısayollar, durum renkleri, boş durum ikonu. İş mantığına dokunmaz; yalnızca mevcut düğmelere tıklar. */
+(function(){"use strict";try{
+var D=document,H=D.documentElement,KEY="apats_ui_theme",MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||""),MOD=MAC?"\u2318":"Ctrl";
+var IC={a:"analiz",p:"personel",k:"kayitlar",t:"talimname",s:"ayarlar"};
+var qs=function(s){return D.querySelector(s)},qa=function(s){return[].slice.call(D.querySelectorAll(s))};
+var ic=function(n){return '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-'+n+'"></use></svg>'};
+var hd=qs("header"),h1=hd&&hd.querySelector("h1");
+if(h1)h1.insertAdjacentHTML("afterbegin",'<svg class="logo" aria-hidden="true" focusable="false"><use href="#i-logo"></use></svg>');
+/* Tema */
+var sysDark=function(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)};
+var isDark=function(){var t=H.getAttribute("data-theme");return t?t==="dark":sysDark()};
+var tools=D.createElement("div");tools.className="ui-tools";
+tools.innerHTML='<button type="button" class="ui-ib" id="uiHelpBtn" aria-haspopup="dialog" aria-label="Klavye k\u0131sayollar\u0131" title="Klavye k\u0131sayollar\u0131 (?)">'+ic("klavye")+'</button><button type="button" class="ui-ib" id="uiThemeBtn"></button>';
+if(hd)hd.appendChild(tools);
+function paint(){var b=qs("#uiThemeBtn"),d=isDark(),l=d?"A\u00e7\u0131k temaya ge\u00e7":"Koyu temaya ge\u00e7";b.innerHTML=ic(d?"gunes":"ay");b.setAttribute("aria-label",l);b.title=l}
+qs("#uiThemeBtn").onclick=function(){var n=isDark()?"light":"dark";H.setAttribute("data-theme",n);try{localStorage.setItem(KEY,n)}catch(e){}paint()};
+if(window.matchMedia)try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",paint)}catch(e){}
+paint();
+/* Gezinme: ikon + kısayol numarası */
+var navs=function(){return qa("nav button[data-v]").filter(function(b){return b.style.display!=="none"})};
+function deco(){qa("nav button[data-v]").forEach(function(b){var own=b.querySelector("svg.ico"),other=b.querySelector("svg:not(.ico),img");if(other){if(own)own.remove()}else if(!own)b.insertAdjacentHTML("afterbegin",ic(IC[b.dataset.v]||"analiz"))});
+navs().forEach(function(b,i){var k=b.querySelector(".kb");if(!k){k=D.createElement("span");k.className="kb";k.setAttribute("aria-hidden","true");b.appendChild(k)}var kt=MOD+(i+1);if(k.textContent!==kt)k.textContent=kt;b.title=b.textContent.replace(/\s*(Ctrl|\u2318)\d$/,"")+" ("+MOD+"+"+(i+1)+")"})}
+deco();
+/* Düğme ipuçları */
+[["#un","Geri al (Backspace)"],["#go","Analiz et ("+MOD+"+Enter)"],["#rs","Tüm işaretleri sıfırla"]].forEach(function(x){var e=qs(x[0]);if(e)e.title=x[1]});
+/* Kısayol penceresi */
+var dg=D.createElement("div");dg.id="uiHelp";dg.hidden=true;
+dg.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="uiHelpT"><h2 id="uiHelpT">Klavye k\u0131sayollar\u0131</h2><table><tbody id="uiHelpRows"></tbody></table><p class="mut" style="margin:12px 0 0">Yaz\u0131 alan\u0131ndayken tek tu\u015flu k\u0131sayollar \u00e7al\u0131\u015fmaz.</p><button type="button" class="p" id="uiHelpX" style="margin-top:12px">Kapat</button></div>';
+D.body.appendChild(dg);var back=null;
+function openHelp(){var R=navs().map(function(b,i){return"<tr><td>"+b.textContent.replace(/\s*(Ctrl|\u2318)\d$/,"")+" sayfas\u0131na git</td><td><kbd>"+MOD+"</kbd> + <kbd>"+(i+1)+"</kbd></td></tr>"}).join("");
+R+='<tr><td>Analiz et</td><td><kbd>'+MOD+'</kbd> + <kbd>Enter</kbd></td></tr><tr><td>Son i\u015fareti geri al</td><td><kbd>Backspace</kbd></td></tr><tr><td>Bu pencereyi a\u00e7 / kapat</td><td><kbd>?</kbd> / <kbd>Esc</kbd></td></tr>';
+qs("#uiHelpRows").innerHTML=R;back=D.activeElement;dg.hidden=false;qs("#uiHelpX").focus()}
+function closeHelp(){dg.hidden=true;if(back&&back.focus)back.focus()}
+qs("#uiHelpBtn").onclick=openHelp;qs("#uiHelpX").onclick=closeHelp;dg.onclick=function(e){if(e.target===dg)closeHelp()};
+D.addEventListener("keydown",function(e){
+if(!dg.hidden){if(e.key==="Escape"){e.preventDefault();closeHelp()}else if(e.key==="Tab"){e.preventDefault();qs("#uiHelpX").focus()}return}
+var nv=qs("nav");if(!nv||getComputedStyle(nv).visibility==="hidden")return;
+var t=e.target,ed=t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)),mod=MAC?e.metaKey:e.ctrlKey,va=qs("#v-a")&&!qs("#v-a").hidden;
+if(mod&&!e.shiftKey&&!e.altKey){if(/^[1-9]$/.test(e.key)){var b=navs()[+e.key-1];if(b){e.preventDefault();b.click()}}
+else if(e.key==="Enter"&&va&&qs("#go")){e.preventDefault();qs("#go").click()}return}
+if(mod||e.altKey||ed)return;
+if(e.key==="?"){e.preventDefault();openHelp()}
+else if(e.key==="Backspace"&&va&&t.tagName!=="BUTTON"&&qs("#un")){e.preventDefault();qs("#un").click()}});
+/* Durum mesajlarına renk/ikon/yükleniyor göstergesi */
+var RB=/inceleniyor|okunuyor|yan\u0131tl\u0131yor/i,RE=/hata|yap\u0131lamad\u0131|okunamad\u0131|bulunamad\u0131|ba\u015far\u0131s\u0131z|kurulamad\u0131|a\u00e7\u0131lamad\u0131|\u00e7ok b\u00fcy\u00fck|kaydedilemedi|zaten|uyu\u015fmuyor|s\u0131f\u0131rdan b\u00fcy\u00fck|zorunlu|ge\u00e7ersiz|ba\u011flant\u0131s\u0131 yok/i,RW=/^\u00f6nce|yap\u0131lmad\u0131|tamamlanma|girin|i\u015faretleyin|se\u00e7in|l\u00fctfen/i,RO=/kaydedildi|eklendi|y\u00fcklendi|kald\u0131r\u0131ld\u0131|silindi|dolduruldu|g\u00f6nderildi|olu\u015fturuldu|kopyaland\u0131/i;
+var pend=false;
+function sweep(){pend=false;
+qa("[role=status]").forEach(function(el){var t=(el.textContent||"").trim(),k="";if(t)k=RB.test(t)?"busy":RE.test(t)?"err":RW.test(t)?"warn":RO.test(t)?"ok":"info";
+if(k){if(el.getAttribute("data-tone")!==k)el.setAttribute("data-tone",k)}else if(el.hasAttribute("data-tone"))el.removeAttribute("data-tone");
+if(k==="busy")el.setAttribute("aria-busy","true");else if(el.hasAttribute("aria-busy"))el.removeAttribute("aria-busy")});
+qa("ul>p.mut:not([data-ico])").forEach(function(p){p.setAttribute("data-ico","1");p.insertAdjacentHTML("afterbegin",ic("bos"))});
+deco()}
+new MutationObserver(function(){if(!pend){pend=true;requestAnimationFrame(sweep)}}).observe(D.body,{childList:true,subtree:true,characterData:true});
+sweep();
+}catch(err){console.error("APATS arayuz katmani baslatilamadi",err)}})();
 </script>
 <style>
 #authGate{align-items:flex-start;padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
