@@ -890,7 +890,7 @@ li{border-bottom-color:var(--bd)}
 #authGate .apPw input:not([type=file]){margin:0;padding-right:44px;border-bottom-color:transparent}
 .apBand{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
 .apBand path{fill:none;stroke-width:2.2;stroke-linecap:round;transition:stroke .25s}
-.apBand circle{fill:none;transition:opacity .3s}
+.apBand .apTick{fill:none;stroke:#c6e832;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
 #authGate .authCard .apEye{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;margin:0;padding:0;border:0;background:none;color:#8ea6c8;display:grid;place-items:center;border-radius:8px;z-index:2;cursor:pointer}
 #authGate .authCard .apEye:hover{color:#e8f0ff}
 .apHint{font-size:13px;color:#8ea6c8 !important;margin:-4px 0 18px 2px;min-height:18px;transition:color .25s}
@@ -981,8 +981,8 @@ li{border-bottom-color:var(--bd)}
   wrap.appendChild(eye);
   if(mode==="plain")return null;
   var svg=document.createElementNS(NS,"svg");svg.setAttribute("class","apBand");svg.setAttribute("aria-hidden","true");
-  var path=document.createElementNS(NS,"path"),c1=document.createElementNS(NS,"circle"),c2=document.createElementNS(NS,"circle");
-  svg.appendChild(path);svg.appendChild(c1);svg.appendChild(c2);wrap.appendChild(svg);
+  var path=document.createElementNS(NS,"path"),tick=document.createElementNS(NS,"path");tick.setAttribute("class","apTick");tick.setAttribute("pathLength","1");
+  svg.appendChild(path);svg.appendChild(tick);wrap.appendChild(svg);
   var hint=null;
   hint=document.createElement("p");hint.className="apHint";wrap.after(hint);
   var N=64,W=0,H=0,R=0,pull={x:0,y:0},curl=0,base=null,S={busy:false};
@@ -994,6 +994,8 @@ li{border-bottom-color:var(--bd)}
     var dl=(.5-Math.abs(t-.5))*.9,p=ease(clamp((curl-dl)/(1-.45),0,1)),a=Math.PI/2+2*Math.PI*t;
     pts.push((lx+(cx+R*Math.cos(a)-lx)*p).toFixed(1)+","+(ly+(cy+R*Math.sin(a)-ly)*p).toFixed(1))}
    path.setAttribute("d","M"+pts.join(" L"));
+   // Halka tamamlanınca içine tik işareti çizilir
+   var k=clamp((curl-1)/.6,0,1);tick.setAttribute("d","M"+(cx-R*.42)+","+(cy+R*.02)+" L"+(cx-R*.1)+","+(cy+R*.34)+" L"+(cx+R*.46)+","+(cy-R*.3));tick.style.strokeDasharray="1";tick.style.strokeDashoffset=String(1-k);tick.style.opacity=k>0?1:0;
   }
   function color(){var s=mode!=="neutral"?strength(inp.value):0;path.style.stroke=S.col||COL[s];
    if(mode==="strength"){hint.className="apHint"+(s===1?" bad":s===2?" mid":s===3?" ok":"");
@@ -1041,7 +1043,7 @@ li{border-bottom-color:var(--bd)}
   S.win=function(cb){
    S.busy=true;measure();inp.classList.add("apHide");S.col=COL[3];path.style.stroke=COL[3];
    var c0=performance.now(),CU=reduce?1:900;
-   (function f(now){curl=clamp((now-c0)/CU,0,1);draw();if(curl<1)raf(f);else setTimeout(reveal,reduce?0:180)})(c0);
+   (function f(now){curl=clamp((now-c0)/CU,0,1.6);draw();if(curl<1.6)raf(f);else setTimeout(reveal,reduce?0:350)})(c0);
    function reveal(){
     var wr=wrap.getBoundingClientRect(),gr=gate.getBoundingClientRect(),cx=wr.left-gr.left+W/2,cy=wr.top-gr.top+H-1-R,mx=Math.hypot(Math.max(cx,gr.width-cx),Math.max(cy,gr.height-cy)),D=reduce?1:750,r0=performance.now();
     (function f(now){var k=clamp((now-r0)/D,0,1),e=1-Math.pow(1-k,3),r=R+(mx-R)*e;
