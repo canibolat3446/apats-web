@@ -619,7 +619,21 @@ document.addEventListener("DOMContentLoaded",()=>{
  let activeUser=null, isAdminSession=false, isMainAdmin=false, shownUser=null;
  const ROLE_TR={personel:"Personel",amir:"Birim yetkilisi",goruntuleyici:"Görüntüleyici",yonetici:"Yönetici",admin:"Ana yönetici"};
  const adminView=s=>Object.assign({},(s.admin&&s.admin.profile)||{},{user:s.admin.user,fullName:(s.admin.profile&&s.admin.profile.fullName)||"Ana Yönetici",role:"admin",status:"Aktif",isAdmin:true});
+ // Oturum, sayfa yenilense de (iPhone'da ana ekrandan açılan uygulama dahil) aynı sekmede korunur; uygulama kapanınca ya da 12 saat sonra yeniden giriş istenir.
+ const OTURUM="apats_oturum_v1";
+ const oturumKaydet=()=>{try{if(activeUser)sessionStorage.setItem(OTURUM,JSON.stringify({u:activeUser.isAdmin?null:activeUser.user,a:!!activeUser.isAdmin,t:Date.now()}))}catch(e){}};
+ const oturumSil=()=>{try{sessionStorage.removeItem(OTURUM)}catch(e){}};
+ function oturumGeriYukle(){
+   try{
+     const o=JSON.parse(sessionStorage.getItem(OTURUM)||"null"),s=read();
+     if(!o||!s||!s.admin||Date.now()-o.t>12*3600e3){oturumSil();return false}
+     if(o.a){activeUser=adminView(s);isAdminSession=true;isMainAdmin=true}
+     else{const x=(s.users||[]).find(v=>v.user===o.u);if(!x){oturumSil();return false}activeUser=x;isAdminSession=x.role==="yonetici";isMainAdmin=false}
+     enter();return true;
+   }catch(e){return false}
+ }
  function enter(){
+   oturumKaydet();
    $("authGate").hidden=true;$("logoutBtn").hidden=false;
    document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="visible");
    $("apatsAdminTools").hidden=true;$("apatsProfile").hidden=true;
@@ -632,6 +646,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    $("apatsAdminOpen").hidden=!isAdminSession;
  }
  function leave(){
+   oturumSil();
    $("authGate").hidden=false;$("logoutBtn").hidden=true;
    document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="hidden");
    const state=read();show(state&&state.admin?"loginArea":"firstAdmin");
@@ -758,7 +773,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    if(key==="user"&&((s.admin&&s.admin.user===value)||s.users.some(u=>u!==target&&u.user===value))){alert("Bu kullanıcı adı başka bir personelde kayıtlı.");return}
    if(key==="registry"&&s.users.some(u=>u!==target&&u.registry===value)){alert("Bu sicil numarası başka bir personelde kayıtlı.");return}
    const self=activeUser&&!activeUser.isAdmin&&activeUser.user===target.user;
-   target[key]=value;write(s);if(self)activeUser=target;renderUsers();showMyProfile(target);
+   target[key]=value;write(s);if(self){activeUser=target;oturumKaydet()}renderUsers();showMyProfile(target);
  };
  $("apCreateUser").onclick=async()=>{
    if(!isAdminSession){$("apAdminMessage").textContent="Bu işlem için yönetici oturumu gerekir.";return}
@@ -819,6 +834,7 @@ Geçici Şifre: ${tempPass}
  show("loginArea");
  $("authTitle").textContent="APATS – Yönetici / Personel Girişi";
  document.querySelectorAll("main,nav,header").forEach(x=>x.style.visibility="hidden");
+ oturumGeriYukle();
  })();
 });
 </script>
