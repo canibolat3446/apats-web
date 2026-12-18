@@ -948,8 +948,11 @@ li{border-bottom-color:var(--bd)}
    var pass=$("loginPass").value;
    if(!pass){orig&&orig();shake(card);$("loginPass").focus();return}
    lb.disabled=true;
+   // Klavyeyi doğrulama sırasında kapat: animasyon başlarken ekran yeniden boyutlanıp oynamasın.
+   var sy=gate.scrollTop;
+   try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
    Promise.resolve(orig&&orig()).catch(function(){}).then(function(){
-    if(gate.hidden){gate.hidden=false;$("authMsg").textContent="";login.say("ok","Parola doğru. İçeri giriyorsun…");login.win(function(){lb.disabled=false;login.say()})}
+    if(gate.hidden){gate.hidden=false;Promise.resolve().then(function(){gate.scrollTop=sy});$("authMsg").textContent="";login.say("ok","Parola doğru. İçeri giriyorsun…");login.win(function(){lb.disabled=false;login.say()})}
     else if(!$("loginArea").hidden){$("authMsg").textContent="";login.pull();login.fire(function(){lb.disabled=false;login.say("bad","Hatalı parola sayfadan fırlatıldı. Tekrar dene.");shake(card);$("loginPass").focus()})}
     else{lb.disabled=false}
    });
