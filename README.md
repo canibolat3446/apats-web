@@ -1,4 +1,4 @@
-# APATS iPhone web uygulaması
+# MERGEN iPhone web uygulaması
 
 Bu depo yalnızca uygulamanın kodunu içerir. Personel ve atış kayıtları hiçbir zaman buraya veya internete gönderilmez; sadece kullanıldığı cihazda saklanır.
 

@@ -1,14 +1,14 @@
 {
-  "name": "APATS Atış Analiz",
-  "short_name": "APATS",
+  "name": "MERGEN Atış Analiz",
+  "short_name": "MERGEN",
   "description": "Çevrimdışı atış analizi, personel ve kayıt takibi. Veriler yalnızca cihazda tutulur.",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#22252f",
-  "theme_color": "#1b2a24",
+  "background_color": "#292f19",
+  "theme_color": "#292f19",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
