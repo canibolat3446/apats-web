@@ -19,9 +19,12 @@
   const olcutYaz = (o) => (o.tur === 'yayilim'
     ? `Art arda ${o.n} kayıtta yayılım en çok ${String(o.cm).replace('.', ',')} cm`
     : `Art arda ${o.n} gözlemde işaretlenmemesi`);
-  const DURUM = { tamam: 'Tamamlandı', suruyor: 'Sürüyor', bekliyor: 'Sırada' };
+  const DURUM = { tamam: 'Tamamlandı', suruyor: 'Aktif', bekliyor: 'Sırada' };
+  const CALISMA = { yeterli: 'Yeterli', gelisiyor: 'Gelişiyor', yetersiz: 'Yetersiz' };
+  const DEGERLENDIRME = { cok_iyi: 'Çok iyi', iyi: 'İyi', yeterli: 'Yeterli' };
   const adimDurumu = (d) => (d.durum === 'tamam' ? `Tamamlandı (${tarih(d.tamamT)}${d.elleMi ? ', eğitmen onayı' : ''})`
-    : d.durum === 'suruyor' ? `Sürüyor (${d.ilerleme}/${d.hedef})` : DURUM.bekliyor);
+    : DURUM[d.durum]);
+  const onayYaz = (d) => (d.onay ? [DEGERLENDIRME[d.onay.degerlendirme], d.onay.not, d.onay.kim].filter(Boolean).join(' · ') : d.durum === 'tamam' ? 'Atış ölçütüyle' : '-');
 
   // Yayılım ve grup merkezi sapmasının kayıttan kayda değişimi.
   function grafik(R, sinir) {
@@ -46,9 +49,15 @@
     const R = db.recs.filter((r) => r.pid === pid), D = P.planDurum(plan, R);
     const out = [{
       baslik: 'Eğitim planı (' + tarih(plan.t) + (plan.kim ? ', ' + plan.kim : '') + ')',
-      bas: ['Adım', 'Faktör', 'Hedef ölçüt', 'Durum'],
-      satirlar: D.map((d, i) => [i + 1, T.HARITA[d.k].ad, olcutYaz(d.olcut), adimDurumu(d)])
+      bas: ['Adım', 'Faktör', 'Atış ölçütü', 'Durum', 'Çalışma', 'Değerlendirme'],
+      satirlar: D.map((d, i) => [i + 1, T.HARITA[d.k].ad, olcutYaz(d.olcut), adimDurumu(d), (plan.adimlar[i].calismalar || []).length, onayYaz(d)])
     }];
+    const C = [];
+    plan.adimlar.forEach((a, i) => (a.calismalar || []).forEach((c) => C.push({ c, i, k: a.k })));
+    if (C.length) out.push({
+      baslik: 'Yaptırılan çalışmalar', bas: ['Tarih', 'Adım', 'Sonuç', 'Eğitmen notu', 'Eğitmen'],
+      satirlar: C.sort((x, y) => x.c.t - y.c.t).map((x) => [tarih(x.c.t), `${x.i + 1}. ${T.HARITA[x.k].ad}`, CALISMA[x.c.sonuc] || '-', x.c.not || '-', x.c.kim || '-'])
+    });
     if (metinli) D.forEach((d, i) => out.push({
       baslik: `${i + 1}. adım: ${T.HARITA[d.k].ad} (doğru uygulanışı)`,
       bas: [], satirlar: T.HARITA[d.k].metin.map((m) => [m])
@@ -185,6 +194,6 @@ ${m.bolumler.map(bolum).join('')}
     return [{ ad: 'Rapor', genislik, satirlar, resimler }];
   }
 
-  const api = { SONUC, EGILIM, grafik, olcutYaz, adimDurumu, gozlem, gunAnahtari, planRaporu, personelRaporu, gunRaporu, birlikRaporu, html, sayfalar };
+  const api = { SONUC, EGILIM, CALISMA, DEGERLENDIRME, grafik, olcutYaz, adimDurumu, gozlem, gunAnahtari, planRaporu, personelRaporu, gunRaporu, birlikRaporu, html, sayfalar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else g.mgRapor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

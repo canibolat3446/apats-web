@@ -1,5 +1,5 @@
 // MERGEN çevrimdışı önbellek. Sürüm değişince eski önbellek silinir.
-const CACHE = "mergen-79be50944e";
+const CACHE = "mergen-03a39ac60e";
 const FILES = ["./","index.html","manifest.webmanifest","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512-maskable.png","icons/icon-512.png","lib/pdf.min.js","lib/pdf.worker.min.js","logo/amblem-beyaz.png","logo/amblem.svg","mergen/arayuz.js","mergen/mergen.css","mergen/plan.js","mergen/rapor.js","mergen/talim.js","mergen/web.js","mergen/xlsx-web.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));

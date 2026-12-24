@@ -33,13 +33,14 @@
     let bas = plan.t, acik = true;
     return plan.adimlar.map((a) => {
       const o = a.olcut || varsayilanOlcut(), n = Math.max(1, o.n || 1);
-      const out = { k: a.k, olcut: o, basT: null, tamamT: null, ilerleme: 0, hedef: n, elleMi: !!a.elle, durum: 'bekliyor' };
+      const out = { k: a.k, olcut: o, basT: null, tamamT: null, ilerleme: 0, hedef: n, elleMi: !!a.elle, onay: a.onay || null, durum: 'bekliyor' };
       if (a.elle || a.tamam) {
         out.tamamT = a.elle || a.tamam; out.durum = 'tamam'; out.ilerleme = n; out.basT = bas;
         if (acik) bas = Math.max(bas, out.tamamT);
         return out;
       }
       if (!acik) return out;
+      if (a.yeniden) bas = Math.max(bas, a.yeniden); // yeniden açılan adım yalnızca sonraki atışlarla değerlendirilir
       out.basT = bas; out.durum = 'suruyor';
       let seri = 0;
       for (const r of S) {
@@ -52,6 +53,32 @@
       if (out.durum !== 'tamam') acik = false;
       return out;
     });
+  }
+
+  // Elle işlem yapılmadan önce kendiliğinden tamamlanmış adımlar sabitlenir; sonraki işlem onları geri açmaz.
+  function dondur(plan, R) {
+    planDurum(plan, R).forEach((d, i) => {
+      const a = plan.adimlar[i];
+      if (d.durum === 'tamam' && !a.elle && !a.tamam) a.tamam = d.tamamT;
+    });
+  }
+  // onay: { t, kim, degerlendirme, not }
+  function adimTamamla(plan, R, i, onay) {
+    dondur(plan, R);
+    const a = plan.adimlar[i];
+    delete a.tamam; delete a.yeniden;
+    a.elle = onay.t;
+    a.onay = { kim: onay.kim, degerlendirme: onay.degerlendirme, not: onay.not };
+  }
+  function adimAc(plan, R, i, t) {
+    dondur(plan, R);
+    const a = plan.adimlar[i];
+    delete a.tamam; delete a.elle; delete a.onay;
+    a.yeniden = t;
+  }
+  function planOzeti(D) {
+    const tamam = D.filter((d) => d.durum === 'tamam').length;
+    return { toplam: D.length, tamam, yuzde: D.length ? Math.round(100 * tamam / D.length) : 0, aktif: D.findIndex((d) => d.durum !== 'tamam') };
   }
 
   // Kayıtların ilk ve son yarısının ortalama yayılımını karşılaştırır.
@@ -131,6 +158,7 @@
     c.kayitlar.forEach((r) => { if (!db.recs.some((x) => x.id === r.id)) db.recs.push(Object.assign({}, r, { pid: p.id })); });
     db.recs.sort((a, b) => a.t - b.t);
     if (c.plan) { db.plans = db.plans || {}; if (!db.plans[p.id]) db.plans[p.id] = c.plan; }
+    if (c.planGecmis) { db.planGecmis = db.planGecmis || {}; db.planGecmis[p.id] = (db.planGecmis[p.id] || []).concat(c.planGecmis); }
     db.trash.splice(i, 1);
     return true;
   }
@@ -142,6 +170,6 @@
     return dolan;
   }
 
-  const api = { COP_GUN, faktorOzeti, planOlustur, planDurum, varsayilanOlcut, egilim, birlikOzeti, fark, coptenAl, suresiDolanlar, sapma };
+  const api = { COP_GUN, faktorOzeti, planOlustur, planDurum, adimTamamla, adimAc, planOzeti, varsayilanOlcut, egilim, birlikOzeti, fark, coptenAl, suresiDolanlar, sapma };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else g.mgPlan = api;
 })(typeof window !== 'undefined' ? window : globalThis);

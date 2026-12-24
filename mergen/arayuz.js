@@ -24,6 +24,7 @@
     db.trash = db.trash || [];
     const c = { id: uid(), t: Date.now(), kim: aktifAd(), tek: !!tek, kisi: Object.assign({}, kisi), kayitlar: kayitlar.map((r) => Object.assign({}, r)) };
     if (!tek && db.plans && db.plans[kisi.id]) { c.plan = db.plans[kisi.id]; delete db.plans[kisi.id]; }
+    if (!tek && db.planGecmis && db.planGecmis[kisi.id]) { c.planGecmis = db.planGecmis[kisi.id]; delete db.planGecmis[kisi.id]; }
     db.trash.push(c);
     const ids = new Set(kayitlar.map((r) => r.id));
     db.recs = db.recs.filter((r) => !ids.has(r.id));
@@ -127,29 +128,74 @@
     } catch (e) { yaz('Rapor oluşturulamadı.'); console.error(e); }
   }
 
-  /* ---------- Personel profili: faktörler, gelişim ve eğitim planı ---------- */
+  /* ---------- Personel profili: eğitim planı, faktörler ve gelişim ---------- */
+  const gunYaz = (t) => new Date(t).toLocaleDateString('tr-TR');
+  const ROZET = { tamam: 'Tamamlandı', suruyor: 'Aktif', bekliyor: 'Sırada' };
+  const secenek = (m) => Object.keys(m).map((k) => `<option value="${k}">${m[k]}</option>`).join('');
+
+  function adimKarti(d, a, i) {
+    const C = (a.calismalar || []).slice().sort((x, y) => y.t - x.t), bitti = d.durum === 'tamam';
+    const noktalar = Array.from({ length: d.hedef }, (_, j) => `<i class="${bitti || j < d.ilerleme ? 'dolu' : ''}"></i>`).join('');
+    const onay = d.onay || {};
+    const sonuc = bitti
+      ? `<p class="mgOnay"><b>${gunYaz(d.tamamT)} tarihinde tamamlandı</b> · ${d.onay ? E([R.DEGERLENDIRME[onay.degerlendirme], onay.kim].filter(Boolean).join(' · ')) : d.elleMi ? 'eğitmen onayı' : 'atış ölçütü karşılandı'}${onay.not ? `<br>${E(onay.not)}` : ''}</p>`
+      : `<p class="mgOlcut"><span class="mgNokta">${noktalar}</span> ${E(R.olcutYaz(d.olcut))}${d.durum === 'suruyor' ? ` (${d.ilerleme}/${d.hedef})` : ''}</p>`;
+    return `<li class="mgKart ${d.durum}" data-i="${i}">
+      <div class="mgKartBas"><span class="mgNo">${bitti ? '✓' : i + 1}</span><b>${E(T.HARITA[d.k].ad)}</b><span class="mgRozet">${ROZET[d.durum]}</span></div>
+      ${sonuc}
+      <div class="mgDugmeler">${bitti ? '<button data-mg="ac">Yeniden aç</button>' : '<button data-mg="calisma">+ Çalışma kaydet</button><button class="p" data-mg="tamamla">✓ Adımı tamamla</button>'}</div>
+      <div class="mgForm" hidden></div>
+      ${C.length ? `<details class="mgGecmis"${bitti ? '' : ' open'}><summary>Yaptırılan çalışmalar (${C.length})</summary><ul>${C.map((c) => `<li><span class="mgSonuc ${c.sonuc}">${R.CALISMA[c.sonuc] || '-'}</span><span>${gunYaz(c.t)} · ${E(c.kim)}${c.not ? ' · ' + E(c.not) : ''}</span><button data-mg="csil" data-c="${c.id}" aria-label="Çalışma kaydını sil">✕</button></li>`).join('')}</ul></details>` : ''}
+      <details><summary>Doğru uygulanışı (talimname)</summary>${T.HARITA[d.k].metin.map((m) => `<p>${E(m)}</p>`).join('')}</details></li>`;
+  }
+
+  function planHTML(pid, L, F) {
+    const plan = db.plans && db.plans[pid], eski = (db.planGecmis && db.planGecmis[pid]) || [];
+    const gecmis = eski.length ? `<details class="mgEski"><summary>Önceki planlar (${eski.length})</summary>${eski.slice().reverse().map((p) => `<p><b>${gunYaz(p.t)} - ${gunYaz(p.bitis)}</b>: ${E(p.adimlar.map((a) => T.HARITA[a.k].ad).join(', '))}</p>`).join('')}</details>` : '';
+    if (!plan || !plan.adimlar.length) {
+      return `<p class="mut">Plan yok.${F.liste.length ? ' En sık işaretlenen faktörden başlayan bir plan oluşturabilirsiniz.' : ''}</p><div class="mgDugmeler">${F.liste.length ? '<button class="p" data-mg="olustur">Eğitim planı oluştur</button>' : ''}<button data-mg="duzenle">Elle plan hazırla</button></div>${gecmis}`;
+    }
+    const D = P.planDurum(plan, L), o = P.planOzeti(D);
+    const sonCalisma = Math.max(0, ...plan.adimlar.flatMap((a) => (a.calismalar || []).map((c) => c.t)));
+    return `<div class="mgOzet${o.aktif < 0 ? ' bitti' : ''}">
+        <div><b>${o.aktif < 0 ? 'Plan tamamlandı' : `${o.tamam} / ${o.toplam} adım tamamlandı`}</b><em>%${o.yuzde}</em></div>
+        <div class="mgCubuk" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${o.yuzde}"><i style="width:${o.yuzde}%"></i></div>
+        <small>Başlangıç ${gunYaz(plan.t)}${plan.kim ? ' · ' + E(plan.kim) : ''}${sonCalisma ? ' · son çalışma ' + gunYaz(sonCalisma) : ''}</small>
+        ${o.aktif < 0 ? '<div class="mgDugmeler"><button class="p" data-mg="yeni">Yeni plan başlat</button></div>' : ''}</div>
+      <ol class="mgPlan">${D.map((d, i) => adimKarti(d, plan.adimlar[i], i)).join('')}</ol>
+      <div class="mgDugmeler"><button data-mg="duzenle">Adımları düzenle</button><button data-mg="yazdir">Planı yazdır</button><button data-mg="pdf">Planı PDF kaydet</button><button data-mg="plansil">Planı kaldır</button></div>${gecmis}`;
+  }
+
   function profilHTML(pid) {
-    const L = db.recs.filter((r) => r.pid === pid), F = P.faktorOzeti(L), plan = db.plans && db.plans[pid];
+    const L = db.recs.filter((r) => r.pid === pid), F = P.faktorOzeti(L);
     const enCok = F.liste.length ? F.liste[0].n : 1;
     const faktor = F.liste.length ? `<ul class="mgFaktor">${F.liste.map((x) => `<li><span>${E(T.HARITA[x.k].ad)}</span><i><b style="width:${Math.round(100 * x.n / enCok)}%"></b></i><em>${x.n}/${F.gozlenen}${x.n >= 2 ? ' · tekrar ediyor' : ''}</em></li>`).join('')}</ul>`
       : `<p class="mut">${F.gozlenen ? F.gozlenen + ' gözlemde aksayan faktör işaretlenmedi.' : 'Henüz eğitmen gözlemi yok. Analizi kaydederken veya Kayıtlar > Gözlem düğmesiyle işaretleyin.'}</p>`;
-    let planH;
-    if (plan && plan.adimlar.length) {
-      const D = P.planDurum(plan, L);
-      planH = `<ol class="mgPlan">${D.map((d) => `<li class="${d.durum}"><b>${E(T.HARITA[d.k].ad)}</b><span class="mgDurum">${E(R.adimDurumu(d))}</span><small>Hedef: ${E(R.olcutYaz(d.olcut))}</small><details${d.durum === 'suruyor' ? ' open' : ''}><summary>Doğru uygulanışı (talimname)</summary>${T.HARITA[d.k].metin.map((m) => `<p>${E(m)}</p>`).join('')}</details></li>`).join('')}</ol>
-        <div class="mgDugmeler"><button data-mg="duzenle">Planı düzenle</button><button data-mg="yazdir">Planı yazdır</button><button data-mg="pdf">Planı PDF kaydet</button><button data-mg="plansil">Planı kaldır</button></div>`;
-    } else {
-      planH = `<p class="mut">Plan yok.${F.liste.length ? ' En sık işaretlenen faktörden başlayan bir plan oluşturabilirsiniz.' : ''}</p><div class="mgDugmeler">${F.liste.length ? '<button class="p" data-mg="olustur">Eğitim planı oluştur</button>' : ''}<button data-mg="duzenle">Elle plan hazırla</button></div>`;
-    }
-    return `<h3>Gelişim</h3>${R.grafik(L, db.cfg.spread) || '<p class="mut">Grafik için en az iki kayıt gerekir.</p>'}
-      <h3>Eğitmenin işaretlediği faktörler</h3>${faktor}<h3>Kişiye özel eğitim planı</h3>${planH}<p class="mut mgDurumYazi" role="status"></p>`;
+    return `<h3>Kişiye özel eğitim planı</h3>${planHTML(pid, L, F)}<p class="mut mgDurumYazi" role="status"></p>
+      <h3>Eğitmenin işaretlediği faktörler</h3>${faktor}
+      <h3>Gelişim</h3>${R.grafik(L, db.cfg.spread) || '<p class="mut">Grafik için en az iki kayıt gerekir.</p>'}`;
+  }
+
+  // Kartın içinde açılan küçük form: çalışma kaydı veya adımı tamamlama.
+  function adimFormu(kart, tur) {
+    const f = q('.mgForm', kart);
+    if (!f.hidden && f.dataset.tur === tur) { f.hidden = true; return; }
+    f.dataset.tur = tur;
+    f.innerHTML = (tur === 'calisma'
+      ? `<label>Tarih<input type="date" class="t" value="${R.gunAnahtari(Date.now())}" max="${R.gunAnahtari(Date.now())}"></label><label>Sonuç<select class="s">${secenek(R.CALISMA)}</select></label>`
+      : `<label>Değerlendirme<select class="s">${secenek(R.DEGERLENDIRME)}</select></label>`) +
+      `<label class="genis">Eğitmen notu (isteğe bağlı)<input class="n" maxlength="200"></label>
+      <div class="mgDugmeler"><button class="p" data-mg="${tur}-kaydet">${tur === 'calisma' ? 'Çalışmayı kaydet' : 'Tamamlandı olarak onayla'}</button><button data-mg="vazgec">Vazgeç</button></div>`;
+    f.hidden = false;
+    q('.s', f).focus();
   }
 
   function planDuzenle(pid, bitince) {
     const L = db.recs.filter((r) => r.pid === pid);
     const eski = db.plans && db.plans[pid];
     const durumlar = eski ? P.planDurum(eski, L) : [];
-    let A = eski ? eski.adimlar.map((a, i) => Object.assign({}, a, { olcut: Object.assign({}, a.olcut), bitti: durumlar[i].durum === 'tamam', bittiT: durumlar[i].tamamT })) : [];
+    // Tamamlanmış adım düzenlemeyle geri açılmasın diye bitiş zamanı saklanır.
+    let A = eski ? eski.adimlar.map((a, i) => Object.assign({}, a, { olcut: Object.assign({}, a.olcut), ilkK: a.k, bittiT: durumlar[i].durum === 'tamam' && !a.elle ? durumlar[i].tamamT : null })) : [];
     const o = pencere('Eğitim planını düzenle', '<div class="mgAdimlar"></div><button class="ekle">+ Adım ekle</button><p class="mut" role="status"></p><div class="ekDug"><button class="v">Vazgeç</button><button class="p k">Planı kaydet</button></div>', true);
     const kutu = q('.mgAdimlar', o);
     const ciz = () => {
@@ -158,7 +204,6 @@
         <label>Ölçüt<select class="tur"><option value="tekrar"${a.olcut.tur !== 'yayilim' ? ' selected' : ''}>Faktör işaretlenmeyecek</option><option value="yayilim"${a.olcut.tur === 'yayilim' ? ' selected' : ''}>Yayılım eşiği</option></select></label>
         <label>Art arda kayıt<input class="n" type="number" min="1" max="20" value="${a.olcut.n}"></label>
         <label${a.olcut.tur === 'yayilim' ? '' : ' hidden'}>En çok yayılım (cm)<input class="cm" type="number" step="0.1" min="0.1" value="${a.olcut.cm || db.cfg.spread}"></label>
-        <label class="satir"><input type="checkbox" class="b"${a.bitti ? ' checked' : ''}> Tamamlandı</label>
         <span><button class="yu" aria-label="Yukarı"${i ? '' : ' disabled'}>↑</button><button class="as" aria-label="Aşağı"${i < A.length - 1 ? '' : ' disabled'}>↓</button><button class="cik">Çıkar</button></span></div>`).join('') || '<p class="mut">Planda adım yok.</p>';
     };
     const topla = () => kutu.querySelectorAll('.mgAdim').forEach((d) => {
@@ -166,7 +211,6 @@
       a.k = q('.f', d).value;
       a.olcut = { tur: q('.tur', d).value, n: Math.max(1, Math.min(20, Math.round(+q('.n', d).value) || 3)) };
       if (a.olcut.tur === 'yayilim') a.olcut.cm = +q('.cm', d).value > 0 ? +q('.cm', d).value : db.cfg.spread;
-      a.bitti = q('.b', d).checked;
     });
     ciz();
     kutu.onchange = () => { topla(); ciz(); };
@@ -189,9 +233,11 @@
       else db.plans[pid] = {
         t: eski ? eski.t : simdi, kim: aktifAd(),
         adimlar: A.map((a) => {
-          const out = { k: a.k, olcut: a.olcut };
-          // Tamamlanmış adım sonradan yapılan düzenlemeyle geri açılmaz; işaret kaldırılırsa yeniden değerlendirilir.
-          if (a.bitti) { if (a.elle) out.elle = a.elle; else if (a.bittiT) out.tamam = a.bittiT; else out.elle = simdi; }
+          // Faktörü değişen adım yeni bir eğitimdir: eski çalışma ve onay taşınmaz.
+          if (a.k !== a.ilkK) return { k: a.k, olcut: a.olcut };
+          const out = Object.assign({}, a);
+          delete out.ilkK; delete out.bittiT;
+          if (a.bittiT) out.tamam = a.bittiT;
           return out;
         })
       };
@@ -202,19 +248,59 @@
 
   function profilBagla(kutu, pid) {
     const ciz = () => { kutu.innerHTML = profilHTML(pid); };
+    const kayitlar = () => db.recs.filter((r) => r.pid === pid);
+    const kaydet = () => { if (!save()) { alert('Kaydedilemedi.'); return; } ciz(); };
+    const yeniPlan = () => {
+      const eski = db.plans[pid];
+      db.planGecmis = db.planGecmis || {};
+      (db.planGecmis[pid] = db.planGecmis[pid] || []).push(Object.assign({}, eski, { bitis: Date.now() }));
+      // Yeni plan yalnızca eski plan başladıktan sonraki gözlemlere dayanır.
+      const p = Object.assign(P.planOlustur(kayitlar().filter((r) => r.t > eski.t), Date.now()), { kim: aktifAd() });
+      if (p.adimlar.length) db.plans[pid] = p; else delete db.plans[pid];
+      kaydet();
+    };
     kutu.onclick = (e) => {
-      const is = e.target.dataset && e.target.dataset.mg;
-      if (!is) return;
+      const d = e.target.closest('[data-mg]');
+      if (!d) return;
+      const is = d.dataset.mg, kart = d.closest('.mgKart'), i = kart ? +kart.dataset.i : -1, plan = db.plans && db.plans[pid];
       if (is === 'olustur') {
         db.plans = db.plans || {};
-        db.plans[pid] = Object.assign(P.planOlustur(db.recs.filter((r) => r.pid === pid), Date.now()), { kim: aktifAd() });
-        if (save()) ciz();
+        db.plans[pid] = Object.assign(P.planOlustur(kayitlar(), Date.now()), { kim: aktifAd() });
+        kaydet();
       } else if (is === 'duzenle') planDuzenle(pid, ciz);
-      else if (is === 'plansil') { if (confirm('Eğitim planı kaldırılsın mı?')) { delete db.plans[pid]; if (save()) ciz(); } }
-      else cikti(is, R.planRaporu(db, pid), q('.mgDurumYazi', kutu));
+      else if (is === 'plansil') { if (confirm('Eğitim planı ve çalışma kayıtları kaldırılsın mı?')) { delete db.plans[pid]; kaydet(); } }
+      else if (is === 'yeni') yeniPlan();
+      else if (is === 'calisma' || is === 'tamamla') adimFormu(kart, is);
+      else if (is === 'vazgec') q('.mgForm', kart).hidden = true;
+      else if (is === 'calisma-kaydet') {
+        const gun = q('.t', kart).value, bugun = R.gunAnahtari(Date.now());
+        const t = !gun || gun >= bugun ? Date.now() : new Date(gun + 'T12:00:00').getTime();
+        const a = plan.adimlar[i];
+        a.calismalar = (a.calismalar || []).concat({ id: uid(), t, kim: aktifAd(), sonuc: q('.s', kart).value, not: q('.n', kart).value.trim() });
+        kaydet();
+      } else if (is === 'tamamla-kaydet') {
+        P.adimTamamla(plan, kayitlar(), i, { t: Date.now(), kim: aktifAd(), degerlendirme: q('.s', kart).value, not: q('.n', kart).value.trim() });
+        kaydet();
+      } else if (is === 'ac') {
+        if (confirm('Adım yeniden açılsın mı? Atış ölçütü bundan sonraki kayıtlarla değerlendirilir.')) { P.adimAc(plan, kayitlar(), i, Date.now()); kaydet(); }
+      } else if (is === 'csil') {
+        if (confirm('Bu çalışma kaydı silinsin mi?')) { const a = plan.adimlar[i]; a.calismalar = a.calismalar.filter((c) => c.id !== d.dataset.c); kaydet(); }
+      } else if (is === 'pdf' || is === 'yazdir') cikti(is, R.planRaporu(db, pid), q('.mgDurumYazi', kutu));
     };
     ciz();
   }
+
+  // Personel listesinde plan ilerlemesi.
+  const rp0 = rp;
+  rp = function () {
+    rp0.apply(this, arguments);
+    document.querySelectorAll('#pl li[data-pid]').forEach((li) => {
+      const pid = li.dataset.pid, plan = db.plans && db.plans[pid];
+      if (!plan || !plan.adimlar.length) return;
+      const o = P.planOzeti(P.planDurum(plan, db.recs.filter((r) => r.pid === pid)));
+      q('div', li).appendChild(el('span', 'mgListePlan', o.aktif < 0 ? 'Eğitim planı tamamlandı' : `Eğitim planı: ${o.tamam}/${o.toplam} adım`));
+    });
+  };
 
   const pencere0 = personelPencere;
   personelPencere = function (pid) {
@@ -224,6 +310,8 @@
     const d = el('div', 'mgProfil');
     k.insertBefore(d, q('h3', k));
     profilBagla(d, pid);
+    const arka = k.parentNode;
+    new MutationObserver((m, g) => { if (!arka.isConnected) { g.disconnect(); if (!q('#v-p').hidden) rp(); } }).observe(document.body, { childList: true });
   };
 
   /* ---------- Ayarlar: çöp kutusu ve değişiklik geçmişi ---------- */

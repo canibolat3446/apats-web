@@ -8,12 +8,30 @@
 .mgFaktor li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) max-content;gap:10px;padding:6px 0}
 .mgFaktor li>span{color:var(--fg)}.mgFaktor i{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.mgFaktor i b{display:block;height:100%;background:var(--brass2)}
 .mgFaktor em{font-style:normal;font-size:12.5px;color:var(--mut)}
-ol.mgPlan{padding-left:20px;margin:0}ol.mgPlan>li{display:list-item;padding:8px 0;border-top:1px solid var(--line)}
-ol.mgPlan small{display:block;color:var(--mut)}ol.mgPlan .mgDurum{display:inline-block;margin-left:8px;font-size:12px;font-weight:700}
-ol.mgPlan li.tamam .mgDurum{color:var(--ok)}ol.mgPlan li.suruyor .mgDurum{color:var(--warn)}
-ol.mgPlan summary{cursor:pointer;font-size:13px;color:var(--brass);margin-top:4px}ol.mgPlan details p{margin:6px 0;font-size:13.5px}
+.mgOzet{border:1px solid var(--line);border-radius:12px;background:var(--card2);padding:14px 16px;margin:0 0 12px}
+.mgOzet>div:first-child{display:flex;justify-content:space-between;gap:10px}.mgOzet em{font-style:normal;font-weight:700;color:var(--brass)}
+.mgOzet.bitti{border-color:var(--ok)}.mgOzet small{color:var(--mut)}
+.mgCubuk{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0}.mgCubuk i{display:block;height:100%;background:var(--brass2)}.mgOzet.bitti .mgCubuk i{background:var(--ok)}
+ol.mgPlan{list-style:none;padding:0;margin:0}
+ol.mgPlan>li.mgKart{display:block;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+ol.mgPlan>li.mgKart.suruyor{border-left-color:var(--warn)}ol.mgPlan>li.mgKart.tamam{border-left-color:var(--ok)}
+.mgKartBas{display:flex;align-items:center;gap:10px}.mgKartBas b{flex:1;min-width:0}
+.mgKartBas .mgNo,.mgKartBas .mgRozet{display:inline-grid;place-items:center;font-weight:700;flex:none}
+.mgKartBas .mgNo{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);font-size:13px}
+.mgKartBas .mgRozet{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--mut)}
+.suruyor .mgNo{border-color:var(--warn)!important}.suruyor .mgRozet{color:var(--warn)!important;border-color:var(--warn)!important}
+.tamam .mgNo{border-color:var(--ok)!important;background:var(--ok);color:var(--card)!important}.tamam .mgRozet{color:var(--ok)!important;border-color:var(--ok)!important}
+.mgOlcut,.mgOnay{margin:8px 0;font-size:13.5px}.mgOlcut{color:var(--mut)}
+.mgNokta{display:inline-flex;gap:4px;margin-right:6px;vertical-align:middle}.mgNokta i{width:10px;height:10px;border-radius:50%;border:1px solid var(--brass2)}.mgNokta i.dolu{background:var(--brass2)}
+.mgForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px;border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
+.mgForm[hidden]{display:none}.mgForm .genis,.mgForm .mgDugmeler{grid-column:1/-1}.mgForm input,.mgForm select{margin:4px 0 6px}
+.mgKart summary,.mgEski summary{cursor:pointer;font-size:13px;color:var(--brass);margin-top:6px}.mgKart details p{margin:6px 0;font-size:13.5px}
+.mgGecmis ul{list-style:none;margin:6px 0;padding:0}.mgGecmis li{display:flex;gap:10px;align-items:center;justify-content:flex-start;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.mgGecmis li>span:nth-child(2){flex:1;min-width:0;color:var(--fg)}.mgGecmis button{min-height:28px;margin:0;padding:2px 8px}
+.mgSonuc{font-weight:700;width:76px;flex:none}.mgSonuc.yeterli{color:var(--ok)}.mgSonuc.gelisiyor{color:var(--warn)}.mgSonuc.yetersiz{color:var(--bad)}
+#pl li span.mgListePlan{display:block;font-size:12.5px;color:var(--brass)}
 .mgAdim{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 12px;align-items:end}
-.mgAdim>b{grid-column:1/-1}.mgAdim label.satir{display:flex;gap:8px;align-items:center}.mgAdim select,.mgAdim input[type=number]{margin:4px 0 6px}
+.mgAdim>b{grid-column:1/-1}.mgAdim select,.mgAdim input[type=number]{margin:4px 0 6px}
 .mgDugmeler{display:flex;flex-wrap:wrap;gap:4px}
 .mgTablo{overflow:auto;max-height:420px}.mgTablo table{width:100%;border-collapse:collapse;font-size:13px}.mgTablo td,.mgTablo th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 #mgCop ul .r{flex:none}#mgGunluk summary{cursor:pointer}
