@@ -64,7 +64,8 @@
     const sf = q('#sf'), ek = {};
     if (!sf) return ek;
     const eg = gozlemOku(sf), sn = (q('#mgSn', sf) || {}).value;
-    if (eg) { ek.eg = eg; ek.egKim = aktifAd(); }
+    ek.kim = aktifAd();
+    if (eg) { ek.eg = eg; ek.egKim = ek.kim; }
     if (sn && sn.trim()) ek.sn = sn.trim().toLocaleUpperCase('tr');
     return ek;
   };
@@ -117,6 +118,8 @@
   async function cikti(tur, model, durum) {
     const yaz = (t) => { if (durum) durum.textContent = t; };
     yaz('Rapor hazırlanıyor, lütfen bekleyin…');
+    const sayi = window.mgSayi();
+    model.sayi = sayi.metin;
     try {
       let s;
       if (tur === 'xlsx') s = await M.xlsx(R.sayfalar(model, aktifAd()), model.ad);
@@ -124,7 +127,11 @@
       else s = await M.yazdir(R.html(model, aktifAd()));
       if (s.hata) yaz('Rapor oluşturulamadı: ' + s.hata);
       else if (s.iptal) yaz('');
-      else yaz(tur === 'yazdir' ? 'Yazdırma penceresi açıldı.' : 'Rapor kaydedildi: ' + s.yol);
+      else {
+        db.raporSay = { yil: sayi.yil, n: sayi.n };
+        save();
+        yaz(tur === 'yazdir' ? 'Yazdırma penceresi açıldı.' : 'Rapor kaydedildi: ' + s.yol);
+      }
     } catch (e) { yaz('Rapor oluşturulamadı.'); console.error(e); }
   }
 
@@ -346,38 +353,13 @@
   };
   window.mgAyarlar = ayarCiz;
 
-  /* ---------- Raporlar ---------- */
-  const sec = q('#v-r');
-  const yerelGun = R.gunAnahtari;
-  const dugmeler = (ad) => `<div class="mgDugmeler"><button class="p" data-r="${ad}" data-t="pdf">PDF kaydet</button><button data-r="${ad}" data-t="xlsx">Excel kaydet</button><button data-r="${ad}" data-t="yazdir">Yazdır</button></div>`;
-  window.mgRaporlar = () => {
-    const kisiler = rutbeSirala(db.people, (p) => p.rutbe, (p) => p.ad);
-    const gunler = [...new Set(db.recs.map((r) => yerelGun(r.t)))].sort().reverse();
-    sec.innerHTML = `<div class="card"><h2>Personel atış raporu</h2><p class="mut">Gelişim, işaretlenen faktörler, plan durumu ve tüm atışlar.</p><label for="mgRk">Personel</label><select id="mgRk">${kisiler.map((p) => `<option value="${p.id}">${E(p.ad)} (${E(p.sicil)})</option>`).join('') || '<option value="">Personel yok</option>'}</select>${dugmeler('personel')}</div>
-      <div class="card"><h2>Atış günü raporu</h2><p class="mut">Seçilen gün atış yapan herkes, fotoğraflarıyla.</p><label for="mgRg">Atış günü</label><select id="mgRg">${gunler.map((g) => `<option value="${g}">${g.split('-').reverse().join('.')}</option>`).join('') || '<option value="">Kayıt yok</option>'}</select>${dugmeler('gun')}</div>
-      <div class="card"><h2>Birlik özeti</h2><p class="mut">Dönem ortalamaları, sıfırlama gereken silahlar, gelişen ve geride kalan personel.</p><div class="mgAlanlar"><div><label for="mgR0">Başlangıç</label><input id="mgR0" type="date" value="${yerelGun(Date.now() - 90 * 86400000)}"></div><div><label for="mgR1">Bitiş</label><input id="mgR1" type="date" value="${yerelGun(Date.now())}"></div></div>${dugmeler('birlik')}</div>
-      <p class="mut" id="mgRd" role="status"></p>`;
+  /* ---------- Raporlar: ekran raporlar.js'te ---------- */
+  // Belge sayısı yalnızca rapor gerçekten kaydedilince veya yazdırılınca ilerler.
+  window.mgSayi = () => {
+    const yil = new Date().getFullYear(), n = (db.raporSay && db.raporSay.yil === yil ? db.raporSay.n : 0) + 1;
+    return { yil, n, metin: `ATIŞ-${yil}/${String(n).padStart(4, '0')}` };
   };
-  sec.onclick = (e) => {
-    const ad = e.target.dataset.r, tur = e.target.dataset.t;
-    if (!ad) return;
-    const durum = q('#mgRd');
-    let m;
-    if (ad === 'personel') {
-      const pid = q('#mgRk').value;
-      if (!pid) { durum.textContent = 'Önce personel ekleyin.'; return; }
-      m = R.personelRaporu(db, pid, fotoAl, silahAdi);
-    } else if (ad === 'gun') {
-      const g = q('#mgRg').value;
-      if (!g) { durum.textContent = 'Önce en az bir atış kaydı girin.'; return; }
-      m = R.gunRaporu(db, g, fotoAl, silahAdi);
-    } else {
-      const t0 = new Date(q('#mgR0').value + 'T00:00:00').getTime(), t1 = new Date(q('#mgR1').value + 'T23:59:59.999').getTime();
-      if (!(t0 <= t1)) { durum.textContent = 'Geçerli bir tarih aralığı girin.'; return; }
-      m = R.birlikRaporu(db, t0, t1, silahAdi, (r) => (r.tf === (db.cfg.tf || '55') ? sifirOneri(+r.cx, +r.cy) : ''));
-    }
-    cikti(tur, m, durum);
-  };
+  window.mgCikti = cikti;
 
   /* ---------- Şifreli yedek ---------- */
   window.mgYedekOlustur = async (p1, p2, durum) => {

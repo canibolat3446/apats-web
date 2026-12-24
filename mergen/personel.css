@@ -1,0 +1,50 @@
+/* MERGEN: Personel ekranı ve kişiye kilitli analiz. */
+#pl{display:none!important}
+.psUst{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.psUst input[type=search]{flex:1;min-width:220px;margin:0}
+.psUst button{margin:0}
+.psCipler{display:flex;gap:6px;flex-wrap:wrap}
+.psCipler button{border-radius:99px;min-height:38px;padding:6px 14px;margin:0;color:var(--mut);background:none}
+.psCipler button.on{color:var(--fg);border-color:var(--brass2);background:var(--sel)}
+.psIki{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.psKart{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh1);padding:18px 20px;min-width:0}
+.psSag{display:flex;flex-direction:column;gap:16px;min-width:0;position:sticky;top:12px}
+.psSag>.card{margin:0}
+.psBaslik{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:10px}
+.psBaslik span{letter-spacing:0;text-transform:none;font-weight:400}
+.psListe{max-height:calc(100vh - 200px);min-height:420px;overflow:auto}
+.psListe button.psSatir{display:grid;grid-template-columns:44px minmax(0,1fr) 110px 62px 140px;gap:14px;align-items:center;width:100%;margin:0;padding:12px;text-align:left;font-weight:400;background:none;border:1px solid transparent;border-bottom-color:var(--line);border-radius:12px}
+.psListe button.psSatir.on{background:var(--sel);border-color:var(--brass2)}
+.psSatir.off .psKim,.psSatir.off .psAv{opacity:.55}
+.psAv{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--brass2);color:var(--brass);background:var(--card2);font-weight:700;flex:none}
+.psAv.buyuk{width:76px;height:76px;font-size:24px}
+.psKim b{display:block}.psKim small,.psYuzde small{display:block;color:var(--mut);font-size:12px}
+.psNoktalar{display:flex;gap:5px}.psNoktalar i,.psKare i{display:block;width:11px;height:11px;border-radius:50%}
+.psYuzde{text-align:right}.psSon{text-align:right}
+.psRozet{display:inline-block;padding:4px 11px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid var(--line);color:var(--mut)}
+.psRozet.d1{border-color:transparent;background:var(--ok-bg);color:var(--ok)}.psRozet.d2{border-color:transparent;background:var(--warn-bg);color:var(--warn)}.psRozet.d3{border-color:transparent;background:var(--bad-bg);color:var(--bad)}
+.psKimlik{display:flex;gap:18px;align-items:center}.psKimlik>div{flex:1;min-width:0}.psKimlik h3{margin:0;font-size:26px}.psKimlik p{margin:2px 0 8px;color:var(--mut)}
+.psHalka{width:112px;height:112px;flex:none}
+.psNot{color:var(--warn);font-size:13px}
+.psSayilar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.psSayilar>div,.psBilgi>div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.psSayilar small,.psBilgi small{display:block;color:var(--mut)}.psSayilar b{font-size:22px;font-weight:400}
+.psKareler{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.psKareler button.psKare{display:block;width:100%;margin:0;padding:8px;background:var(--card2);border-radius:12px;font-weight:400}
+.psKare svg{display:block;width:100%;border-radius:8px}
+.psKare>span{display:flex;justify-content:space-between;align-items:center;margin-top:8px}.psKare small{color:var(--mut)}
+.psDugmeler{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.psDugmeler button{margin:0}.psDugmeler button.p{flex:1;min-width:180px}
+.psPencere{position:fixed;inset:0;z-index:99980;background:#000b;display:grid;place-items:center;padding:24px}
+.psKutu{display:grid;grid-template-columns:auto 300px;gap:22px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:100%;max-height:100%;overflow:auto}
+.psBuyukKagit svg,.psBuyukKagit img{display:block;height:min(82vh,850px);max-width:100%;object-fit:contain;border-radius:10px}
+.psBilgi{display:flex;flex-direction:column;gap:12px}.psBilgi h3,.psBilgi p{margin:0}.psBilgi .psRozet{align-self:flex-start}.psBilgi button{margin:0}.psBosluk{flex:1}
+#psKilit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--sel);border:1px solid var(--brass2);border-radius:16px;padding:12px 18px;margin-bottom:14px}
+#psKilit>div{flex:1;min-width:200px}#psKilit small{display:block;font-size:11px;letter-spacing:.18em;color:var(--brass);font-weight:700}#psKilit b{font-size:20px;margin-right:10px}#psKilit>div>span{color:var(--mut)}
+#psKilit em{font-style:normal;color:var(--mut);font-size:13px}#psKilit button{margin:0}
+@media(max-width:1200px){.psIki{grid-template-columns:minmax(0,1fr)}.psSag{position:static}.psListe{max-height:60vh;min-height:0}}
+@media(max-width:800px){.psListe button.psSatir{grid-template-columns:44px minmax(0,1fr) auto}.psNoktalar,.psYuzde{display:none!important}.psKutu{grid-template-columns:minmax(0,1fr)}}
+#v-p>*:not(#psKabuk){display:none!important}
+.psPasif{padding:16px 22px 18px;border:1px solid rgba(229,72,77,.45);border-left:5px solid #e5484d;border-radius:20px;background:rgba(229,72,77,.07)}
+.psPasif h3{margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid rgba(229,72,77,.22);color:#f0474d;font-size:38px;font-weight:800;letter-spacing:.12em;line-height:1.1}
+.psPasif dl{display:grid;grid-template-columns:minmax(150px,212px) 1fr;gap:10px 14px;margin:0}
+.psPasif dt{color:var(--mut)}.psPasif dd{margin:0;text-align:left;font-weight:700;overflow-wrap:anywhere}

@@ -1,6 +1,6 @@
 // MERGEN çevrimdışı önbellek. Sürüm değişince eski önbellek silinir.
-const CACHE = "mergen-03a39ac60e";
-const FILES = ["./","index.html","manifest.webmanifest","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512-maskable.png","icons/icon-512.png","lib/pdf.min.js","lib/pdf.worker.min.js","logo/amblem-beyaz.png","logo/amblem.svg","mergen/arayuz.js","mergen/mergen.css","mergen/plan.js","mergen/rapor.js","mergen/talim.js","mergen/web.js","mergen/xlsx-web.js"];
+const CACHE = "mergen-7377245096";
+const FILES = ["./","index.html","manifest.webmanifest","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512-maskable.png","icons/icon-512.png","lib/pdf.min.js","lib/pdf.worker.min.js","logo/amblem-beyaz.png","logo/amblem.svg","mergen/analiz.css","mergen/analiz.js","mergen/anasayfa.css","mergen/anasayfa.js","mergen/arayuz.js","mergen/ayarlar.css","mergen/ayarlar.js","mergen/kagit.js","mergen/kayitlar.css","mergen/kayitlar.js","mergen/mergen.css","mergen/mevcutdisi.css","mergen/mevcutdisi.js","mergen/personel.css","mergen/personel.js","mergen/plan.js","mergen/profilim.css","mergen/rapor.js","mergen/raporlar.css","mergen/raporlar.js","mergen/talim.js","mergen/web.js","mergen/xlsx-web.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });

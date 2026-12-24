@@ -1,0 +1,15 @@
+/* MERGEN: Ayarlar ekranı. */
+#v-s:not([hidden]){display:grid;grid-template-columns:320px minmax(0,1fr) minmax(0,.8fr);gap:16px;align-items:start}
+#v-s.ayTek:not([hidden]){grid-template-columns:320px minmax(0,1000px)}
+#v-s>.card,#v-s>.ayOrta>.card{margin:0}
+.ayMenu{display:flex;flex-direction:column;gap:8px;position:sticky;top:12px}
+#v-s>.card.ayMenu{padding:12px}
+.ayMenu button{display:block;width:100%;margin:0;padding:14px 16px;text-align:left;background:none;border-color:transparent;border-radius:12px;font-weight:400}
+.ayMenu button b{display:block;font-size:16px}.ayMenu button small{color:var(--mut);font-size:13px}
+.ayMenu button.on{border-color:var(--brass2);background:var(--sel)}
+.ayOrta{min-width:0}.ayOrta>.ayGizli{display:none!important}
+#ayD>h3{margin-top:0!important}
+.ayBaslik{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:10px}
+.ayKagit svg{display:block;width:100%;max-height:72vh;border-radius:10px}
+@media(max-width:1300px){#v-s:not([hidden]),#v-s.ayTek:not([hidden]){grid-template-columns:240px minmax(0,1fr)}.ayKagit{grid-column:2}}
+@media(max-width:800px){#v-s:not([hidden]),#v-s.ayTek:not([hidden]){grid-template-columns:minmax(0,1fr)}.ayKagit{grid-column:1}.ayMenu{position:static}}

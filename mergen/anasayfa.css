@@ -1,0 +1,48 @@
+/* MERGEN: Ana Sayfa düzeni. */
+.asIzgara{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;align-items:stretch;min-height:calc(100vh - 150px)}
+.asSutun{display:flex;flex-direction:column;gap:16px;min-width:0}
+.asKart{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh1);padding:20px 22px;min-width:0}
+.asKarsilama{position:relative;overflow:hidden;flex:1;min-height:330px;display:flex;flex-direction:column;justify-content:flex-end;padding:38px 44px 28px;color:#f5ead0;
+  border-color:color-mix(in srgb,var(--brass2) 45%,var(--line));background:radial-gradient(120% 140% at 85% 30%,#3a4222 0%,#20251a 38%,#141610 75%)}
+.asKarsilama>*:not(.asSanat){position:relative}
+.asSanat{position:absolute;right:-90px;top:34%;transform:translateY(-50%);height:100%;pointer-events:none;overflow:visible}
+.asUst{color:#bccb77;font-size:12px;letter-spacing:.24em;font-weight:700}
+.asKarsilama h3{font-size:clamp(28px,2.6vw,44px);line-height:1.08;font-weight:300;margin:14px 0 12px;color:#f8f0d8}
+.asKarsilama h3 b{display:block;font-weight:700}
+.asKarsilama p{margin:0 0 20px;color:#c4c2ac}
+.asDugmeler{display:flex;gap:10px;flex-wrap:wrap}
+.asKarsilama button{margin:0;padding:12px 24px;background:#0006;border-color:#ffffff1f;color:#f5ead0}
+.asKarsilama button.asAna{background:#bccb78;border-color:#bccb78;color:#14160f;font-weight:700}
+.asEkip{margin-top:22px;font-size:11.5px;color:#a3a28d}
+.asBaslik{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.asBaslik em{font-style:normal;letter-spacing:0;text-transform:none;font-size:13px}
+.asBaslik .asBag{margin:0;min-height:0;padding:0;border:0;background:none;color:var(--brass);letter-spacing:0;text-transform:none;font-size:13px}
+.asDurum{display:flex;gap:26px;align-items:center}.asDurum>div{flex:1;min-width:0}
+.asHalka{width:146px;height:146px;flex:none}
+.asCubukAd{display:flex;justify-content:space-between}.asCubukAd i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.asCubuk{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:5px 0 11px}.asCubuk i{display:block;height:100%}
+.asSonlar{flex:1;display:flex;flex-direction:column}
+.asIzgara button.asSatir,.asIzgara button.asUyari{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:14px;align-items:center;width:100%;margin:0;text-align:left;font-weight:400;background:none;border-radius:0}
+.asIzgara button.asSatir{border:0;border-bottom:1px solid var(--line);padding:8px 2px;flex:1;max-height:84px}
+.asIzgara button.asSatir:last-child{border-bottom:0}
+.asIzgara button.asUyari{grid-template-columns:44px minmax(0,1fr) auto;border:1px solid var(--line);border-left:3px solid;border-radius:14px;background:var(--card2);padding:10px 14px;margin-top:9px}
+.asKucuk{width:44px;height:44px;display:block}
+.asKim b,.asCap b{display:block;font-size:14.5px}.asKim small,.asCap small{display:block;color:var(--mut);font-size:12px}
+.asCap{text-align:right}.asSag{min-width:128px;text-align:right}
+.asRozet{display:inline-block;padding:4px 11px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.asRozet.d1{background:var(--ok-bg);color:var(--ok)}.asRozet.d2{background:var(--warn-bg);color:var(--warn)}.asRozet.d3{background:var(--bad-bg);color:var(--bad)}
+.asGit{font-size:12.5px;font-weight:700;color:var(--brass);border:1px solid var(--line);border-radius:9px;padding:7px 12px;white-space:nowrap}
+@media(max-width:1100px){.asIzgara{grid-template-columns:minmax(0,1fr);min-height:0}}
+@media(prefers-reduced-motion:reduce){.asSanat *{animation:none!important}}
+
+/* Telefon: çizim yazıların arkasında değil, üstte kendi alanında durur. */
+@media(max-width:600px){
+ .asKarsilama{min-height:0;padding:0 20px 20px}
+ .asKarsilama>.asSanat{position:relative;right:auto;top:auto;transform:none;width:100%;height:170px;flex:none;overflow:hidden;margin-bottom:12px}
+ .asKarsilama h3{margin:10px 0}
+ .asKarsilama p{margin-bottom:16px}
+ .asDugmeler{flex-wrap:nowrap}
+ .asKarsilama .asDugmeler button{flex:1 1 0;min-width:0;padding:12px 8px}
+ .asEkip{margin-top:16px}
+}
+.asKarsilama .asEkip{color:#c4c2ac}

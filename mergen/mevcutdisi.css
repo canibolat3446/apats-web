@@ -1,0 +1,18 @@
+.mdSayilar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.mdSayilar>div,.mdKart{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh1);padding:18px 20px;min-width:0}
+.mdSayilar small{display:block;color:var(--mut)}.mdSayilar b{font-size:30px}
+.mdUst{display:flex;gap:10px;margin-bottom:12px}.mdUst input{flex:1;margin:0}
+.mdDurum{margin:0 0 8px;color:var(--warn)}.mdDurum:empty{display:none}
+.mdKart{overflow-x:auto}.mdKart table{width:100%;border-collapse:collapse}
+.mdKart th{text-align:left;padding:6px 10px;color:var(--mut);font-size:12px}
+.mdKart td{padding:12px 10px;border-top:1px solid var(--line);vertical-align:middle}
+.mdKart td small{display:block;color:var(--mut)}
+.mdKart .mdNeden{color:#f0474d;font-weight:700}
+.mdKart td input{width:100%;min-width:130px;margin:0}
+.mdKart .mdIs{text-align:right;white-space:nowrap}.mdKart .mdIs button{margin:0 0 0 8px}
+@media(max-width:900px){.mdSayilar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ .mdKart thead{display:none}.mdKart table,.mdKart tbody,.mdKart tr,.mdKart td{display:block;width:100%}
+ .mdKart tr{border-top:1px solid var(--line);padding:10px 0}.mdKart td{border:0;padding:3px 0;box-sizing:border-box}
+ .mdKart .mdIs{text-align:left;padding-top:8px}.mdKart .mdIs button{margin:0 8px 0 0}
+}
